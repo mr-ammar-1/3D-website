@@ -1,6 +1,7 @@
 "use client";
 
 import { Component, type ReactNode } from "react";
+import { useUi } from "@/store/uiStore";
 
 export function SceneFallback({ message, retry }: { message: string; retry?: () => void }) {
   return (
@@ -28,8 +29,12 @@ export class SceneGuard extends Component<{ children: ReactNode }, State> {
     return { error: error instanceof Error ? error.message : "Unknown error" };
   }
 
+  componentDidCatch(error: unknown) {
+    useUi.getState().patch({ sceneFailed: error instanceof Error ? error.message : "Unknown error" });
+  }
+
   render() {
     if (this.state.error === null) return this.props.children;
-    return <SceneFallback message={`Something went wrong while starting the 3D scene (${this.state.error}).`} retry={() => this.setState({ error: null })} />;
+    return <SceneFallback message={`Something went wrong while starting the 3D scene (${this.state.error}).`} retry={() => window.location.reload()} />;
   }
 }

@@ -251,6 +251,9 @@ export function tex(name: TextureName): THREE.CanvasTexture {
   return texture;
 }
 
+/** Builds every procedural texture. */
+export const allTextures = (): THREE.CanvasTexture[] => (Object.keys(builders) as TextureName[]).map(tex);
+
 export function disposeTextures(): void {
   cache.forEach((texture) => texture.dispose());
   cache.clear();

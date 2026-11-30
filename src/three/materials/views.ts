@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import type { ThemeId } from "@/types/setup";
+import { BRAND_SPACED } from "@/data/brand";
 import { seeded } from "../utils/random";
 import { canvasTexture } from "./textures";
 
@@ -180,7 +181,7 @@ export function deskMat(): THREE.CanvasTexture {
     ctx.fillStyle = "rgba(230,232,240,.55)";
     ctx.font = "600 18px Helvetica, Arial, sans-serif";
     ctx.textAlign = "right";
-    ctx.fillText("N E X U S", w - 34, h - 28);
+    ctx.fillText(BRAND_SPACED, w - 34, h - 28);
   });
   cache.set("mat", texture);
   return texture;

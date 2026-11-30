@@ -1,4 +1,5 @@
 import gsap from "gsap";
+import { BRAND } from "@/data/brand";
 import { createDefaultSetup, lightingFor } from "@/data/defaults";
 import { useSetup } from "@/store/setupStore";
 import { useUi } from "@/store/uiStore";
@@ -78,7 +79,7 @@ function build(): gsap.core.Timeline {
     void flyTo(VIEWS.full, { duration: 2.1, orbit: -0.32 });
   }, 25.0);
   // 10. Closing angle
-  tl.add(step("NEXUS"), 27.1);
+  tl.add(step(BRAND), 27.1);
   tl.add(() => void flyTo(VIEWS.showcase, { duration: 1.9, ease: "sine.inOut", distance: 0.96 }), 27.1);
   tl.set({}, {}, DEMO_LENGTH);
   return tl;

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { ThemeDef } from "@/data/themes";
+import { BRAND, BRAND_SPACED } from "@/data/brand";
 import type { ScreenId } from "@/types/setup";
 import { seeded } from "../utils/random";
 import { canvasTexture } from "./textures";
@@ -99,7 +100,7 @@ const C = { key: "#c792ea", fn: "#82aaff", str: "#c3e88d", num: "#f78c6c", base:
 
 const CODE: Token[][] = [
   [["import", C.key], [" { useFrame } ", C.base], ["from", C.key], [' "@react-three/fiber"', C.str]],
-  [["import", C.key], [" { room, desk } ", C.base], ["from", C.key], [' "./nexus"', C.str]],
+  [["import", C.key], [" { room, desk } ", C.base], ["from", C.key], [' "./room"', C.str]],
   [],
   [["export function", C.key], [" Workspace", C.fn], ["({ theme }: ", C.base], ["Props", C.type], [") {", C.base]],
   [["  const", C.key], [" light = ", C.base], ["useRef", C.fn], ["<", C.base], ["PointLight", C.type], [">(", C.base], ["null", C.num], [")", C.base]],
@@ -185,7 +186,7 @@ const drawCode: DrawScreen = (s) => {
   ctx.fillRect(side, 0, w, h * 0.06);
   if (side) {
     ctx.font = `500 ${h * 0.025}px ${SANS}`;
-    ["NEXUS", "  app", "  components", "    landing", "    studio", "  three", "    models", "    scene", "    animations", "  store", "  types", "package.json", "README.md"].forEach((name, i) => {
+    [BRAND, "  app", "  components", "    landing", "    studio", "  three", "    models", "    scene", "    animations", "  store", "  types", "package.json", "README.md"].forEach((name, i) => {
       ctx.fillStyle = i === 7 ? "#ffffff" : "#76808d";
       ctx.fillText(name, w * 0.015, h * (0.06 + i * 0.047));
     });
@@ -210,14 +211,14 @@ const drawCode: DrawScreen = (s) => {
 };
 
 const SHELL = [
-  "$ nexus boot --profile studio",
+  "$ duskvora boot --profile studio",
   "  checking power rails ............ ok",
   "  cpu   16 cores     4.8 GHz ...... ok",
   "  gpu   24 GB        vertical ..... ok",
   "  ram   64 GB        dual ch. ..... ok",
   "  disk  4 TB         nvme ......... ok",
   "  loop  coolant      31.4 C ....... ok",
-  "$ nexus lights --sync off",
+  "$ duskvora lights --sync off",
   "  zone desk      ready",
   "  zone pc        ready",
   "  zone keyboard  ready",
@@ -541,7 +542,7 @@ function bootTexture(): THREE.CanvasTexture {
     ctx.fillStyle = "#fff";
     ctx.textAlign = "center";
     ctx.font = `600 56px ${SANS}`;
-    ctx.fillText("N E X U S", w / 2, h / 2 + 18);
+    ctx.fillText(BRAND_SPACED, w / 2, h / 2 + 18);
   });
   return boot;
 }

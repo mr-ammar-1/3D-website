@@ -105,7 +105,7 @@ function Motherboard() {
         ])}
         material={m.ledPc}
       />
-      <Decal text="NEXUS B9" size={[0.07, 0.016]} position={[-0.04, -0.028, 0.0105]} />
+      <Decal text="DUSKVORA" size={[0.07, 0.016]} position={[-0.04, -0.028, 0.0105]} />
     </group>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { BRAND } from "@/data/brand";
 import { useSetup } from "@/store/setupStore";
 import { mats } from "../materials/library";
 import { artwork, windowView } from "../materials/views";
@@ -243,18 +244,28 @@ function HexLights() {
   );
 }
 
-/** NEXUS wordmark in light tube, built from strokes rather than a font. */
+type Stroke = [number, number][];
+
+/** Joins points into consecutive strokes. */
+const path = (...points: [number, number][]): Stroke[] => points.slice(1).map((point, i) => [points[i], point]);
+
+const GLYPHS: Record<string, Stroke[]> = {
+  D: path([0, 0], [0, 1], [0.38, 1], [0.6, 0.78], [0.6, 0.22], [0.38, 0], [0, 0]),
+  U: path([0, 1], [0, 0.24], [0.16, 0], [0.46, 0], [0.62, 0.24], [0.62, 1]),
+  S: path([0.56, 0.86], [0.42, 1], [0.14, 1], [0, 0.84], [0, 0.66], [0.14, 0.52], [0.42, 0.48], [0.56, 0.34], [0.56, 0.16], [0.42, 0], [0.14, 0], [0, 0.14]),
+  K: [...path([0, 0], [0, 1]), ...path([0, 0.42], [0.56, 1]), ...path([0.2, 0.63], [0.6, 0])],
+  V: path([0, 1], [0.32, 0], [0.64, 1]),
+  O: path([0.2, 0], [0.44, 0], [0.64, 0.24], [0.64, 0.76], [0.44, 1], [0.2, 1], [0, 0.76], [0, 0.24], [0.2, 0]),
+  R: [...path([0, 0], [0, 1], [0.42, 1], [0.58, 0.86], [0.58, 0.64], [0.42, 0.5], [0, 0.5]), ...path([0.3, 0.5], [0.6, 0])],
+  A: [...path([0, 0], [0.32, 1], [0.64, 0]), ...path([0.11, 0.34], [0.53, 0.34])],
+};
+
+/** Wordmark in light tube, built from strokes rather than a font. */
 function signStrokes(): THREE.BufferGeometry[] {
-  const letters: [number, number][][][] = [
-    [[[0, 0], [0, 1]], [[0, 1], [0.62, 0]], [[0.62, 0], [0.62, 1]]],
-    [[[0, 0], [0, 1]], [[0, 1], [0.54, 1]], [[0, 0.5], [0.46, 0.5]], [[0, 0], [0.54, 0]]],
-    [[[0, 0], [0.64, 1]], [[0, 1], [0.64, 0]]],
-    [[[0, 1], [0, 0.24]], [[0, 0.24], [0.16, 0]], [[0.16, 0], [0.46, 0]], [[0.46, 0], [0.62, 0.24]], [[0.62, 0.24], [0.62, 1]]],
-    [[[0.56, 0.86], [0.42, 1]], [[0.42, 1], [0.14, 1]], [[0.14, 1], [0, 0.84]], [[0, 0.84], [0, 0.66]], [[0, 0.66], [0.14, 0.52]], [[0.14, 0.52], [0.42, 0.48]], [[0.42, 0.48], [0.56, 0.34]], [[0.56, 0.34], [0.56, 0.16]], [[0.56, 0.16], [0.42, 0]], [[0.42, 0], [0.14, 0]], [[0.14, 0], [0, 0.14]]],
-  ];
-  const scale = 0.17;
-  const advance = 1.02;
-  const total = (advance * 4 + 0.6) * scale;
+  const letters = BRAND.split("").map((letter) => GLYPHS[letter] ?? []);
+  const scale = 0.16;
+  const advance = 0.98;
+  const total = (advance * (letters.length - 1) + 0.62) * scale;
   const parts: THREE.BufferGeometry[] = [];
   letters.forEach((strokes, i) => {
     const ox = i * advance * scale - total / 2;
@@ -277,7 +288,7 @@ function Sign() {
     <group position={[0, 1.86, BACK + 0.1]}>
       <mesh geometry={shared("sign", signStrokes)} material={m.ledSign} />
       <mesh position={[0, 0.085, -0.02]} material={m.washSign} renderOrder={2}>
-        <planeGeometry args={[1.9, 0.95]} />
+        <planeGeometry args={[2.3, 0.95]} />
       </mesh>
     </group>
   );

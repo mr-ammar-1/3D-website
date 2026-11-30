@@ -1,9 +1,32 @@
 "use client";
 
 import Image from "next/image";
+import { useEffect, useState } from "react";
 import { GALLERY } from "@/data/gallery";
 import { applyConfig, enterMode } from "@/store/actions";
+import { useUi } from "@/store/uiStore";
 import { Dialog } from "../ui/Dialog";
+
+/** Fetches the gallery images once the room is up and the browser is idle. */
+export function GalleryPreload() {
+  const ready = useUi((state) => state.sceneReady);
+  const [idle, setIdle] = useState(false);
+
+  useEffect(() => {
+    if (!ready) return;
+    const timer = window.setTimeout(() => setIdle(true), 4000);
+    return () => window.clearTimeout(timer);
+  }, [ready]);
+
+  if (!idle) return null;
+  return (
+    <div hidden>
+      {GALLERY.map((entry) => (
+        <Image key={entry.id} src={entry.image} alt="" loading="eager" fetchPriority="low" />
+      ))}
+    </div>
+  );
+}
 
 export function Gallery() {
   return (
@@ -23,8 +46,7 @@ export function Gallery() {
                 <Image
                   src={entry.image}
                   alt={`${entry.name}: ${entry.note}`}
-                  width={960}
-                  height={600}
+                  placeholder="blur"
                   className="aspect-[8/5] w-full object-cover transition-transform duration-700 ease-out-soft group-hover:scale-[1.035]"
                 />
               </span>

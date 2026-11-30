@@ -202,3 +202,14 @@ export function Chair() {
     </group>
   );
 }
+
+/** All three chairs, undrawn, so switching later is instant. */
+export function ChairWarmup() {
+  return (
+    <group visible={false}>
+      <Ergonomic />
+      <Gaming />
+      <Office />
+    </group>
+  );
+}

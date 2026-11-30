@@ -3,6 +3,7 @@ import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { THEMES, type ThemeDef } from "@/data/themes";
 import { useSetup } from "@/store/setupStore";
+import type { ThemeId } from "@/types/setup";
 
 interface PanelSpec {
   color: string;
@@ -45,22 +46,37 @@ function buildStudio(theme: ThemeDef): { scene: THREE.Scene; dispose: () => void
   };
 }
 
-/** Swaps the reflection environment with the theme; each is baked once. */
+/** Reflection maps, baked once per theme and kept for the life of the scene. */
+const baked = new Map<ThemeId, { texture: THREE.Texture; dispose: () => void }>();
+
+export function bakeEnvironment(gl: THREE.WebGLRenderer, theme: ThemeId): THREE.Texture {
+  let target = baked.get(theme);
+  if (!target) {
+    const generator = new THREE.PMREMGenerator(gl);
+    const studio = buildStudio(THEMES[theme]);
+    target = generator.fromScene(studio.scene, 0.03, 0.1, 30, { size: 128 });
+    studio.dispose();
+    generator.dispose();
+    baked.set(theme, target);
+  }
+  return target.texture;
+}
+
+export function disposeEnvironments(): void {
+  baked.forEach((target) => target.dispose());
+  baked.clear();
+}
+
+/** Swaps the reflection environment with the theme. */
 export function useThemeEnvironment(): void {
   const gl = useThree((state) => state.gl);
   const scene = useThree((state) => state.scene);
   const theme = useSetup((state) => state.config.theme);
 
   useEffect(() => {
-    const generator = new THREE.PMREMGenerator(gl);
-    const studio = buildStudio(THEMES[theme]);
-    const target = generator.fromScene(studio.scene, 0.03, 0.1, 30, { size: 128 });
-    studio.dispose();
-    generator.dispose();
-    Object.assign(scene, { environment: target.texture });
+    Object.assign(scene, { environment: bakeEnvironment(gl, theme) });
     return () => {
       Object.assign(scene, { environment: null });
-      target.dispose();
     };
   }, [gl, scene, theme]);
 }

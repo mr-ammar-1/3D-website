@@ -18,7 +18,7 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "NEXUS: design your world, build your setup",
+  title: "Duskvora: design your world, build your setup",
   description:
     "Build your dream gaming or developer setup in an interactive 3D room. Change the hardware, the light and the mood, then take the PC apart.",
 };
