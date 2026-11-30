@@ -89,6 +89,17 @@ function frontSlats(): THREE.BufferGeometry[] {
   return parts;
 }
 
+const shellGeometry = (compact: boolean) => shared(`case-shell-${compact}`, () => shell(compact));
+const slatsGeometry = () => shared("case-slats", frontSlats);
+const meshGeometry = () => shared("case-mesh", frontMesh);
+
+export function prebuildCases(): void {
+  shellGeometry(true);
+  shellGeometry(false);
+  slatsGeometry();
+  meshGeometry();
+}
+
 function Glass() {
   const ref = useRef<THREE.Group>(null);
   const m = mats();
@@ -156,7 +167,7 @@ export function PCCase() {
       <group scale={caseScale(id)}>
         <Pop id={id}>
           <Part id="shell">
-            <mesh geometry={shared(`case-shell-${compact}`, () => shell(compact))} material={m.caseBody} castShadow receiveShadow />
+            <mesh geometry={shellGeometry(compact)} material={m.caseBody} castShadow receiveShadow />
             <mesh geometry={shared("case-hardware", hardware)} material={m.metalDark} castShadow />
             <mesh geometry={shared("case-tray", () => [rbox(0.004, H - 0.06, D - 0.02, 0.001, [W / 2 - 0.014, H / 2 + 0.01, 0])])} material={m.caseInner} receiveShadow />
             <mesh
@@ -172,9 +183,9 @@ export function PCCase() {
           <Part id="front">
             <mesh geometry={shared("case-front", frontFrame)} material={m.caseBody} castShadow />
             {compact ? (
-              <mesh geometry={shared("case-slats", frontSlats)} material={m.walnut} castShadow />
+              <mesh geometry={slatsGeometry()} material={m.walnut} castShadow />
             ) : (
-              <mesh geometry={shared("case-mesh", frontMesh)} material={m.caseBody} castShadow />
+              <mesh geometry={meshGeometry()} material={m.caseBody} castShadow />
             )}
           </Part>
           <PCInternals />

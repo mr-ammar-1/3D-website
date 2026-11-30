@@ -1,3 +1,4 @@
+import { BRAND_SLUG } from "@/data/brand";
 import { createDefaultSetup } from "@/data/defaults";
 import {
   ACCESSORY_IDS,
@@ -13,7 +14,9 @@ import {
   type SetupConfig,
 } from "@/types/setup";
 
-const STORAGE_KEY = "nexus.setup.v1";
+const STORAGE_KEY = `${BRAND_SLUG}.setup.v1`;
+/** Key used before the rename, so earlier saves still load. */
+const LEGACY_KEY = "nexus.setup.v1";
 const SHARE_PARAM = "setup";
 /** Longest share payload that will be parsed. Real ones are ~600 characters. */
 const MAX_PAYLOAD = 4000;
@@ -123,7 +126,7 @@ export type LoadResult = { status: "empty" } | { status: "invalid" } | { status:
 
 export function loadConfig(): LoadResult {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_KEY);
     if (raw === null) return { status: "empty" };
     const config = parseConfig(JSON.parse(raw));
     return config ? { status: "ok", config } : { status: "invalid" };

@@ -1,5 +1,5 @@
-import NexusApp from "@/components/NexusApp";
+import App from "@/components/App";
 
 export default function Home() {
-  return <NexusApp />;
+  return <App />;
 }

@@ -19,7 +19,7 @@ import { disposeBoot } from "@/three/materials/screens";
 import { disposeTextures } from "@/three/materials/textures";
 import { disposeViews } from "@/three/materials/views";
 import { Accessories } from "@/three/models/Accessories";
-import { Chair } from "@/three/models/Chair";
+import { Chair, ChairWarmup } from "@/three/models/Chair";
 import { Desk } from "@/three/models/Desk";
 import { Keyboard } from "@/three/models/Keyboard";
 import { Monitors } from "@/three/models/Monitors";
@@ -30,7 +30,9 @@ import { CameraRig } from "@/three/scene/CameraRig";
 import { Director } from "@/three/scene/Director";
 import { DirectRender, Effects } from "@/three/scene/Effects";
 import { fans, live, rig } from "@/three/scene/live";
+import { disposeEnvironments } from "@/three/scene/createEnvironment";
 import { SceneBridge } from "@/three/scene/SceneBridge";
+import { warmScene } from "@/three/scene/warmup";
 import { disposeGeometries } from "@/three/utils/geometry";
 import { motionScale } from "@/three/utils/motion";
 
@@ -63,19 +65,33 @@ function startingTier(): QualityTier {
 }
 
 /** Reveals the room once it has actually drawn, and wires canvas services. */
-function Lifecycle({ onDpr }: { onDpr: (dpr: number | null) => void }) {
+function Lifecycle({ onDpr, onWarm }: { onDpr: (dpr: number | null) => void; onWarm: () => void }) {
   const gl = useThree((state) => state.gl);
   const scene = useThree((state) => state.scene);
+  const camera = useThree((state) => state.camera);
   const drawn = useRef(0);
 
   useEffect(() => registerCanvas(gl.domElement, onDpr), [gl, onDpr]);
 
   useEffect(() => bindScene(), []);
 
+  // Rendering is held until this resolves, so the first frame is a complete one.
+  useEffect(() => {
+    let cancelled = false;
+    warmScene(gl, scene, camera)
+      .catch(() => undefined)
+      .then(() => {
+        if (!cancelled) onWarm();
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [gl, scene, camera, onWarm]);
+
   // Development-only handle for inspecting live scene state.
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
-    Object.assign(window, { __nexus: { useSetup, useUi, rig, live, fans, cameraState, mats, gl, scene } });
+    Object.assign(window, { __scene: { useSetup, useUi, rig, live, fans, cameraState, mats, gl, scene } });
   }, [gl, scene]);
 
   useEffect(() => {
@@ -100,6 +116,7 @@ function Lifecycle({ onDpr }: { onDpr: (dpr: number | null) => void }) {
       killTracked();
       disposeGeometries();
       disposeMaterials();
+      disposeEnvironments();
       disposeTextures();
       disposeViews();
       disposeBoot();
@@ -111,7 +128,7 @@ function Lifecycle({ onDpr }: { onDpr: (dpr: number | null) => void }) {
     if (drawn.current > 3) return;
     drawn.current += 1;
     if (drawn.current !== 3) return;
-    useUi.getState().patch({ sceneReady: true });
+    useUi.getState().patch({ sceneReady: true, loadProgress: 1 });
     const s = motionScale();
     gsap.to(rig, { intro: 1, duration: 2.2 * s, ease: "power2.out" });
     if (flushPending()) return;
@@ -127,6 +144,8 @@ export default function SceneCanvas() {
   const tier = useUi(selectTier);
   const mode = useUi((state) => state.mode);
   const [hidden, setHidden] = useState(false);
+  const [warm, setWarm] = useState(false);
+  const onWarm = useCallback(() => setWarm(true), []);
   const ready = useUi((state) => state.sceneReady);
   const readyAt = useRef(Infinity);
   const scale = useSyncExternalStore(subscribeResize, () => renderScale(tier));
@@ -153,7 +172,7 @@ export default function SceneCanvas() {
     <Canvas
       className="scene-canvas"
       shadows={{ type: THREE.PCFShadowMap }}
-      frameloop={hidden ? "never" : "always"}
+      frameloop={hidden || !warm ? "never" : "always"}
       dpr={captureDpr ?? scale}
       camera={{ fov: FOV, near: 0.06, far: 40, position: [1.55, 1.52, 3.55] }}
       gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping }}
@@ -177,7 +196,8 @@ export default function SceneCanvas() {
           <Accessories />
           <Targets />
           {tier === "performance" ? <DirectRender /> : <Effects key={tier} samples={tier === "high" ? 4 : 2} />}
-          <Lifecycle onDpr={setCaptureDpr} />
+          {!warm && <ChairWarmup />}
+          <Lifecycle onDpr={setCaptureDpr} onWarm={onWarm} />
         </PerformanceMonitor>
       </Suspense>
     </Canvas>

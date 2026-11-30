@@ -1,3 +1,4 @@
+import { BRAND_SLUG } from "@/data/brand";
 import { useUi } from "@/store/uiStore";
 
 type RenderFrame = () => void;
@@ -55,7 +56,7 @@ export async function takeScreenshot(): Promise<void> {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `nexus-setup-${new Date().toISOString().slice(0, 10)}.png`;
+    link.download = `${BRAND_SLUG}-setup-${new Date().toISOString().slice(0, 10)}.png`;
     document.body.append(link);
     link.click();
     link.remove();

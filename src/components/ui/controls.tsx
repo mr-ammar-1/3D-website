@@ -6,7 +6,7 @@ import type { CSSProperties, ReactNode } from "react";
 export function Mark({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M5 19V5l14 14V5" />
+      <path d="M5 4.5h6a7.5 7.5 0 0 1 0 15H5zM5 12h13.2" />
     </svg>
   );
 }

@@ -385,13 +385,24 @@
   }
 }
 
-@keyframes load {
+@keyframes draw {
   from {
-    transform: translateX(-100%);
+    stroke-dashoffset: 64;
   }
   to {
-    transform: translateX(350%);
+    stroke-dashoffset: 0;
   }
+}
+
+.loader-mark path {
+  stroke-dasharray: 64;
+  animation: draw 1.5s var(--ease-out-soft) infinite alternate;
+}
+
+/* Landing entrances wait for the room, then play together with the reveal. */
+.is-loading .enter-rise,
+.is-loading .enter-fade {
+  animation-play-state: paused;
 }
 
 .enter-rise {
@@ -400,6 +411,11 @@
 
 .enter-fade {
   animation: fade 0.6s ease-out backwards;
+}
+
+/* The slow-connection note must still appear while loading. */
+.is-loading [role="status"] .enter-fade {
+  animation-play-state: running;
 }
 
 @media (prefers-reduced-motion: reduce) {

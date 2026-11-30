@@ -1,3 +1,9 @@
+import type { StaticImageData } from "next/image";
+import nightShift from "@/assets/gallery/night-shift.jpg";
+import whiteOut from "@/assets/gallery/white-out.jpg";
+import goldenHour from "@/assets/gallery/golden-hour.jpg";
+import quietDesk from "@/assets/gallery/quiet-desk.jpg";
+import redline from "@/assets/gallery/redline.jpg";
 import type { SetupConfig } from "@/types/setup";
 import { createDefaultSetup, lightingFor } from "./defaults";
 
@@ -5,7 +11,7 @@ export interface GalleryEntry {
   id: string;
   name: string;
   note: string;
-  image: string;
+  image: StaticImageData;
   config: SetupConfig;
 }
 
@@ -16,14 +22,14 @@ export const GALLERY: GalleryEntry[] = [
     id: "night-shift",
     name: "Night Shift",
     note: "Dual displays, violet and cyan",
-    image: "/gallery/night-shift.jpg",
+    image: nightShift,
     config: { ...base, power: true },
   },
   {
     id: "white-out",
     name: "White Out",
     note: "Triple array, all-white hardware",
-    image: "/gallery/white-out.jpg",
+    image: whiteOut,
     config: {
       ...base,
       theme: "arctic",
@@ -41,7 +47,7 @@ export const GALLERY: GalleryEntry[] = [
     id: "golden-hour",
     name: "Golden Hour",
     note: "Curved ultrawide, warm walnut",
-    image: "/gallery/golden-hour.jpg",
+    image: goldenHour,
     config: {
       ...base,
       theme: "sunset",
@@ -59,7 +65,7 @@ export const GALLERY: GalleryEntry[] = [
     id: "quiet-desk",
     name: "Quiet Desk",
     note: "One screen, nothing extra",
-    image: "/gallery/quiet-desk.jpg",
+    image: quietDesk,
     config: {
       ...base,
       theme: "minimal",
@@ -85,7 +91,7 @@ export const GALLERY: GalleryEntry[] = [
     id: "redline",
     name: "Redline",
     note: "Synced red, stealth black",
-    image: "/gallery/redline.jpg",
+    image: redline,
     config: {
       ...base,
       desk: "black",

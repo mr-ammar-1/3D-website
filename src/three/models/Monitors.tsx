@@ -48,6 +48,32 @@ function curvedPanel(w: number, h: number, inset: number): THREE.BufferGeometry 
   return geometry;
 }
 
+function bodyGeometry(wide: boolean): THREE.BufferGeometry {
+  return shared(`display-body-${wide}`, () => {
+    const size = wide ? WIDE : FLAT;
+    const bend = (v: THREE.Vector3) => {
+      if (wide) v.z += v.x ** 2 * CURVE;
+    };
+    return [
+      cushion(size.w, size.h, 0.02, 0.009, bend, [0, 0, -0.011], [0, 0, 0], [24, 8, 4]),
+      cushion(size.w * 0.62, size.h * 0.6, 0.036, 0.016, bend, [0, 0, -0.032], [0, 0, 0], [16, 8, 4]),
+    ];
+  });
+}
+
+function screenGeometry(wide: boolean): THREE.BufferGeometry {
+  return shared(`display-screen-${wide}`, () =>
+    wide ? curvedPanel(WIDE.w, WIDE.h, 0.008) : new THREE.PlaneGeometry(FLAT.w - 0.014, FLAT.h - 0.014),
+  );
+}
+
+export function prebuildDisplays(): void {
+  for (const wide of [true, false]) {
+    bodyGeometry(wide);
+    screenGeometry(wide);
+  }
+}
+
 function Display({ placement, wide }: { placement: Placement; wide: boolean }) {
   const screen = useSetup((state) => state.config.screen);
   const theme = useSetup((state) => state.config.theme);
@@ -74,22 +100,12 @@ function Display({ placement, wide }: { placement: Placement; wide: boolean }) {
   return (
     <group position={[placement.x, Y, Z + placement.z]} rotation={[0, placement.yaw, 0]}>
       <mesh
-        geometry={shared(`display-body-${key}`, () => {
-          const bend = (v: THREE.Vector3) => {
-            if (wide) v.z += v.x ** 2 * CURVE;
-          };
-          return [
-            cushion(size.w, size.h, 0.02, 0.009, bend, [0, 0, -0.011], [0, 0, 0], [24, 8, 4]),
-            cushion(size.w * 0.62, size.h * 0.6, 0.036, 0.016, bend, [0, 0, -0.032], [0, 0, 0], [16, 8, 4]),
-          ];
-        })}
+        geometry={bodyGeometry(wide)}
         material={m.metalBlack}
         castShadow
       />
       <mesh
-        geometry={shared(`display-screen-${key}`, () =>
-          wide ? curvedPanel(size.w, size.h, 0.008) : new THREE.PlaneGeometry(size.w - 0.014, size.h - 0.014),
-        )}
+        geometry={screenGeometry(wide)}
         material={content.material}
         position={[0, 0.001, 0.0014]}
       />

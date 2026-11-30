@@ -2,6 +2,7 @@
 
 import { Camera, Clapperboard, Menu, Save, Share2, X } from "lucide-react";
 import { useState } from "react";
+import { BRAND } from "@/data/brand";
 import { enterMode, save, share } from "@/store/actions";
 import { useUi } from "@/store/uiStore";
 import { scene } from "@/store/sceneApi";
@@ -17,9 +18,9 @@ const MODES: { id: AppMode; label: string }[] = [
 
 function Logo() {
   return (
-    <button type="button" onClick={() => enterMode("discover")} aria-label="NEXUS home" className="flex min-h-11 items-center gap-2.5 rounded-lg">
+    <button type="button" onClick={() => enterMode("discover")} aria-label={`${BRAND} home`} className="flex min-h-11 items-center gap-2.5 rounded-lg">
       <Mark className="size-[22px] text-violet" />
-      <span className="text-[15px] font-semibold tracking-[0.14em]">NEXUS</span>
+      <span className="text-[15px] font-semibold tracking-[0.14em]">{BRAND}</span>
     </button>
   );
 }

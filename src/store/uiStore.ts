@@ -25,6 +25,8 @@ interface UiStore {
   overlay: Overlay;
   sceneReady: boolean;
   sceneFailed: string | null;
+  /** 0-1 through the first load. */
+  loadProgress: number;
 
   leftOpen: boolean;
   rightOpen: boolean;
@@ -63,6 +65,7 @@ export const useUi = create<UiStore>()((set) => ({
   overlay: null,
   sceneReady: false,
   sceneFailed: null,
+  loadProgress: 0.08,
 
   leftOpen: true,
   rightOpen: true,

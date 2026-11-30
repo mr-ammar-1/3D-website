@@ -9,17 +9,24 @@ import { useSetup } from "@/store/setupStore";
 import { useUi } from "@/store/uiStore";
 import { insets as cameraInsets } from "@/store/sceneApi";
 import { readSharedConfig } from "@/utils/config";
-import { Gallery } from "./gallery/Gallery";
+import { Gallery, GalleryPreload } from "./gallery/Gallery";
 import { About } from "./gallery/About";
 import { Landing } from "./landing/Landing";
 import { TopBar } from "./navigation/TopBar";
 import { DemoOverlay } from "./showcase/DemoOverlay";
 import { Showcase } from "./showcase/Showcase";
 import { StudioLayout } from "./studio/StudioLayout";
+import { LoadingScreen } from "./ui/LoadingScreen";
 import { SceneFallback, SceneGuard } from "./ui/SceneGuard";
 import { Toast } from "./ui/Toast";
 
-const SceneCanvas = dynamic(() => import("./studio/SceneCanvas"), { ssr: false });
+const loadScene = () =>
+  import("./studio/SceneCanvas").then((module) => {
+    useUi.getState().patch({ loadProgress: 0.42 });
+    return module;
+  });
+
+const SceneCanvas = dynamic(loadScene, { ssr: false });
 
 let webgl: boolean | null = null;
 
@@ -84,25 +91,12 @@ function useSharedSetup(): void {
   }, []);
 }
 
-function LoadingVeil() {
-  const ready = useUi((state) => state.sceneReady);
-  return (
-    <div aria-hidden={ready} className={`pointer-events-none absolute inset-0 z-[5] bg-bg transition-opacity duration-[1400ms] ${ready ? "opacity-0" : "opacity-100"}`}>
-      {!ready && (
-        <div role="status" className="absolute inset-x-0 bottom-0 h-[2px] overflow-hidden bg-white/5">
-          <div className="h-full w-[28%] bg-violet" style={{ animation: "load 1.2s ease-in-out infinite" }} />
-          <span className="sr-only">Loading the room</span>
-        </div>
-      )}
-    </div>
-  );
-}
-
-export default function NexusApp() {
+export default function App() {
   const mode = useUi((state) => state.mode);
   const overlay = useUi((state) => state.overlay);
   const demo = useUi((state) => state.demo !== "idle");
   const capturing = useUi((state) => state.capturing);
+  const ready = useUi((state) => state.sceneReady || state.sceneFailed !== null);
   const supported = useWebgl();
 
   useCameraInsets();
@@ -110,7 +104,7 @@ export default function NexusApp() {
   useShortcuts();
 
   return (
-    <main className="fixed inset-0 overflow-hidden bg-bg select-none">
+    <main className={`fixed inset-0 overflow-hidden bg-bg select-none ${ready ? "" : "is-loading"}`}>
       <div className="absolute inset-0">
         {supported === true && (
           <SceneGuard>
@@ -118,10 +112,9 @@ export default function NexusApp() {
           </SceneGuard>
         )}
         {supported === false && (
-          <SceneFallback message="NEXUS needs WebGL 2. Turn on hardware acceleration in your browser settings, or open it in a current version of Chrome, Edge, Firefox or Safari." />
+          <SceneFallback message="Duskvora needs WebGL 2. Turn on hardware acceleration in your browser settings, or open it in a current version of Chrome, Edge, Firefox or Safari." />
         )}
       </div>
-      <LoadingVeil />
 
       {supported !== false && !capturing && (
         <>
@@ -136,9 +129,11 @@ export default function NexusApp() {
           {demo && <DemoOverlay />}
           {overlay === "gallery" && <Gallery />}
           {overlay === "about" && <About />}
+          <GalleryPreload />
           <Toast />
         </>
       )}
+      {supported !== false && <LoadingScreen />}
     </main>
   );
 }

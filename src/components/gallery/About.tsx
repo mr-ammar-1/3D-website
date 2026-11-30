@@ -26,7 +26,7 @@ export function About() {
   const quality = useUi((state) => state.quality);
   const patch = useUi((state) => state.patch);
   return (
-    <Dialog title="About NEXUS" intro="Your personal space. Your rules. Create a setup that feels like yours.">
+    <Dialog title="About Duskvora" intro="Your personal space. Your rules. Create a setup that feels like yours.">
       <div className="grid gap-8">
         <p className="max-w-[60ch] text-[15px] leading-relaxed text-ink/80">
           Every object here is modelled in code and drawn live in your browser. Themes change the lights, surfaces and reflections together, and the PC comes apart into the same pieces it was built from.
