@@ -31,10 +31,10 @@ export function PowerButton() {
       onClick={togglePower}
       aria-pressed={power}
       aria-label={power ? "Power off the system" : "Power on the system"}
-      className={`flex h-12 items-center gap-2.5 rounded-full px-5 text-[14px] font-semibold whitespace-nowrap transition-colors duration-300 active:scale-[0.97] ${power ? "bg-white/10 text-ink hover:bg-white/16" : "bg-violet text-[#0a0b10] hover:bg-[#b39aff]"}`}
+      className={`flex h-10 flex-none items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap transition-colors duration-300 active:scale-[0.97] md:h-12 md:gap-2.5 md:px-5 md:text-[14px] ${power ? "bg-white/10 text-ink hover:bg-white/16" : "bg-violet text-[#0a0b10] hover:bg-[#b39aff]"}`}
     >
-      <Power size={17} strokeWidth={2.4} />
-      {power ? "Power off" : "Power system"}
+      <Power className="size-[15px] md:size-[17px]" strokeWidth={2.4} />
+      {power ? "Power off" : <>Power<span className="hidden sm:inline">&nbsp;system</span></>}
     </button>
   );
 }
