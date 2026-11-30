@@ -7,7 +7,7 @@ import { useShortcuts } from "@/hooks/useShortcuts";
 import { enterMode } from "@/store/actions";
 import { useSetup } from "@/store/setupStore";
 import { useUi } from "@/store/uiStore";
-import { cameraState } from "@/three/scene/camera";
+import { insets as cameraInsets } from "@/store/sceneApi";
 import { readSharedConfig } from "@/utils/config";
 import { Gallery } from "./gallery/Gallery";
 import { About } from "./gallery/About";
@@ -59,7 +59,7 @@ function useCameraInsets(): void {
       } else if (!demo && mode === "showcase") {
         insets = { ...insets, bottom: w >= 1024 ? 60 : 150 };
       }
-      cameraState.insets = insets;
+      Object.assign(cameraInsets, insets);
     };
     apply();
     window.addEventListener("resize", apply);

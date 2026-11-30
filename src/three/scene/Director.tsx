@@ -4,15 +4,19 @@ import * as THREE from "three";
 import { THEMES } from "@/data/themes";
 import { useSetup } from "@/store/setupStore";
 import { selectTier, useUi } from "@/store/uiStore";
-import type { LightingState, LightZone } from "@/types/setup";
+import type { LightingState, LightZone, SetupConfig } from "@/types/setup";
 import { mats } from "../materials/library";
 import { screenGlow } from "../materials/screens";
 import { prefersReducedMotion } from "../utils/motion";
 import { fans, level, live, powerOf, rig, stepLive } from "./live";
+import { ROOM } from "./layout";
 import { useThemeEnvironment } from "./createEnvironment";
 
 const zoneColor = (lighting: LightingState) => (zone: LightZone) =>
   lighting.sync ? lighting.color : lighting.zones[zone];
+
+const GLOW = { position: new THREE.Vector3(0, 1.34, -1.16), target: new THREE.Vector3(0, 0.7, 1) };
+const SPOT = { position: new THREE.Vector3(-0.7, 2.5, 2.6), target: new THREE.Vector3(0.75, 1.15, 0.42), color: new THREE.Color("#eef0ff") };
 
 const caseTarget = new THREE.Color();
 const mix = new THREE.Color();
@@ -30,11 +34,10 @@ export function Director() {
   const hemi = useRef<THREE.HemisphereLight>(null);
   const key = useRef<THREE.SpotLight>(null);
   const moon = useRef<THREE.SpotLight>(null);
-  const coveA = useRef<THREE.PointLight>(null);
   const coveB = useRef<THREE.PointLight>(null);
   const desk = useRef<THREE.PointLight>(null);
   const screen = useRef<THREE.SpotLight>(null);
-  const present = useRef<THREE.SpotLight>(null);
+  const shadows = useRef({ until: 0, present: -1, explode: -1, panel: -1, wall: true, config: null as SetupConfig | null });
   const scene = useThree((state) => state.scene);
 
   useThemeEnvironment();
@@ -43,6 +46,8 @@ export function Director() {
     const aim = (light: THREE.SpotLight | null, x: number, y: number, z: number) => {
       if (!light) return () => undefined;
       light.target.position.set(x, y, z);
+      shadows.current.until = 0;
+      shadows.current.config = null;
       scene.add(light.target);
       return () => {
         scene.remove(light.target);
@@ -52,12 +57,11 @@ export function Director() {
       aim(key.current, 0.1, 0.5, -0.9),
       aim(moon.current, 0.2, 0.0, 0.1),
       aim(screen.current, 0, 0.7, 1),
-      aim(present.current, 0.75, 1.15, 0.42),
     ];
     return () => cleanups.forEach((cleanup) => cleanup());
-  }, [scene]);
+  }, [scene, tier]);
 
-  useFrame(({ gl, scene: root, clock }, rawDt) => {
+  useFrame(({ gl, scene: root, clock, camera }, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const { config } = useSetup.getState();
     const { lighting } = config;
@@ -112,10 +116,6 @@ export function Director() {
       moon.current.intensity = level("moonIdle", "moonOn") * 3 * room;
     }
     const strip = level("stripIdle", "stripOn") * sliders.ambient * room * surge;
-    if (coveA.current) {
-      coveA.current.color.copy(c.accent);
-      coveA.current.intensity = strip * 1.5 * Math.max(0.35, l.wash);
-    }
     if (coveB.current) {
       coveB.current.color.copy(c.secondary);
       coveB.current.intensity = level("fillIdle", "fillOn") * 0.62 * sliders.ambient * room;
@@ -125,10 +125,29 @@ export function Director() {
       desk.current.intensity = deskP * sliders.deskLed * 0.5 * room * surge;
     }
     if (screen.current) {
-      screen.current.color.copy(live.screen);
-      screen.current.intensity = Math.max(0, monP - 0.5) * 2 * sliders.monitor * 3.4 * room;
+      // One light does two jobs: monitor glow, or the spotlight on a presented PC.
+      const d = rig.dim;
+      screen.current.position.lerpVectors(GLOW.position, SPOT.position, d);
+      screen.current.target.position.lerpVectors(GLOW.target, SPOT.target, d);
+      screen.current.angle = THREE.MathUtils.lerp(1.15, 0.36, d);
+      screen.current.distance = THREE.MathUtils.lerp(3.2, 6, d);
+      screen.current.color.copy(live.screen).lerp(SPOT.color, d);
+      const glow = Math.max(0, monP - 0.5) * 2 * sliders.monitor * 3.4;
+      screen.current.intensity = THREE.MathUtils.lerp(glow, 34 * (1 - 0.95 * m.caseInner.color.g), d);
     }
-    if (present.current) present.current.intensity = rig.dim * 34 * (1 - 0.95 * m.caseInner.color.g);
+
+    // Shadows re-render only while something that casts one is moving.
+    const cast = shadows.current;
+    const wall = camera.position.x > ROOM.left;
+    if (cast.config !== config || cast.present !== rig.present || cast.explode !== rig.explode || cast.panel !== rig.panel || cast.wall !== wall) {
+      Object.assign(cast, { config, present: rig.present, explode: rig.explode, panel: rig.panel, wall, until: clock.elapsedTime + 1.3 });
+    }
+    const moving = clock.elapsedTime < cast.until;
+    for (const light of [key.current, moon.current]) {
+      if (!light) continue;
+      light.shadow.autoUpdate = false;
+      if (moving || !light.shadow.map) light.shadow.needsUpdate = true;
+    }
 
     // Emitters
     const lit = (material: THREE.MeshStandardMaterial, color: THREE.Color, intensity: number) => {
@@ -155,7 +174,9 @@ export function Director() {
       material.opacity = Math.min(1, opacity);
       material.visible = opacity > 0.004;
     };
-    wash(m.washA, c.accent, strip * l.wash * 0.3);
+    wash(m.washFloorA, c.accent, strip * l.wash * 0.1);
+    wash(m.washFloorB, c.secondary, strip * l.wash * 0.13);
+    wash(m.washA, c.accent, strip * l.wash * 0.33);
     wash(m.washB, c.secondary, strip * l.wash * 0.28);
     wash(m.washHex, c.accent, strip * l.wash * 0.16);
     wash(m.washSign, c.accent, strip * l.wash * 0.17);
@@ -168,7 +189,7 @@ export function Director() {
     if (speed > 0.0001) fans.forEach((multiplier, object) => (object.rotation.z -= speed * multiplier));
   }, -2);
 
-  const shadowSize = tier === "performance" ? 1024 : 2048;
+  const shadowSize = tier === "high" ? 2048 : 1024;
   return (
     <>
       <hemisphereLight ref={hemi} />
@@ -202,11 +223,9 @@ export function Director() {
         shadow-camera-near={1.5}
         shadow-camera-far={11}
       />
-      <pointLight ref={coveA} position={[-1.7, 1.35, -1.25]} distance={4.5} decay={1.8} />
       <pointLight ref={coveB} position={[0.9, 2.55, -0.9]} distance={5.5} decay={1.7} />
       <pointLight ref={desk} position={[0, 0.66, -1.6]} distance={2.6} decay={1.5} />
-      <spotLight ref={screen} position={[0, 1.34, -1.16]} angle={1.15} penumbra={1} distance={3.2} decay={1.6} />
-      <spotLight ref={present} position={[-0.7, 2.5, 2.6]} angle={0.36} penumbra={1} distance={6} decay={1.5} color="#eef0ff" intensity={0} />
+      <spotLight ref={screen} angle={1.15} penumbra={1} distance={3.2} decay={1.55} />
     </>
   );
 }

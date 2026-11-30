@@ -151,32 +151,22 @@ export function roundOutline(v: THREE.Vector3, w: number, h: number, radius: num
 
 /** World-scale box projection, so tiling textures keep a constant real size. */
 function projectUv(geometry: THREE.BufferGeometry): void {
-  const pos = geometry.getAttribute("position");
-  const uv = new Float32Array(pos.count * 2);
-  const a = new THREE.Vector3();
-  const b = new THREE.Vector3();
-  const c = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i += 3) {
-    a.fromBufferAttribute(pos, i);
-    b.fromBufferAttribute(pos, i + 1);
-    c.fromBufferAttribute(pos, i + 2);
-    const n = b.clone().sub(a).cross(c.clone().sub(a));
-    const nx = Math.abs(n.x);
-    const ny = Math.abs(n.y);
-    const nz = Math.abs(n.z);
-    [a, b, c].forEach((v, k) => {
-      const o = (i + k) * 2;
-      if (ny >= nx && ny >= nz) {
-        uv[o] = v.x;
-        uv[o + 1] = v.z;
-      } else if (nx >= nz) {
-        uv[o] = v.z;
-        uv[o + 1] = v.y;
-      } else {
-        uv[o] = v.x;
-        uv[o + 1] = v.y;
-      }
-    });
+  const p = geometry.getAttribute("position").array;
+  const count = p.length / 3;
+  const uv = new Float32Array(count * 2);
+  for (let i = 0; i < p.length; i += 9) {
+    const ux = p[i + 3] - p[i], uy = p[i + 4] - p[i + 1], uz = p[i + 5] - p[i + 2];
+    const vx = p[i + 6] - p[i], vy = p[i + 7] - p[i + 1], vz = p[i + 8] - p[i + 2];
+    const nx = Math.abs(uy * vz - uz * vy);
+    const ny = Math.abs(uz * vx - ux * vz);
+    const nz = Math.abs(ux * vy - uy * vx);
+    const flat = ny >= nx && ny >= nz;
+    const side = !flat && nx >= nz;
+    for (let k = 0; k < 9; k += 3) {
+      const o = ((i + k) / 3) * 2;
+      uv[o] = p[i + k + (side ? 2 : 0)];
+      uv[o + 1] = p[i + k + (flat ? 2 : 1)];
+    }
   }
   geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
 }

@@ -57,9 +57,9 @@
 
 @layer components {
   .glass {
-    background: rgb(14 15 21 / 0.66);
+    background: rgb(13 14 20 / 0.8);
     border: 1px solid var(--color-line);
-    backdrop-filter: blur(14px) saturate(1.15);
+    backdrop-filter: blur(8px);
     box-shadow: 0 16px 50px -22px rgb(0 0 0 / 0.75);
   }
 

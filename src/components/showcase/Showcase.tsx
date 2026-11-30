@@ -4,7 +4,7 @@ import { Camera, Share2, SlidersHorizontal } from "lucide-react";
 import { THEMES } from "@/data/themes";
 import { enterMode, share } from "@/store/actions";
 import { useSetup } from "@/store/setupStore";
-import { takeScreenshot } from "@/three/interactions/screenshot";
+import { scene } from "@/store/sceneApi";
 import { PowerButton, SystemStatus } from "../studio/CameraControls";
 import { LightSwatches, useSummaryRows } from "../studio/SetupSummary";
 
@@ -34,7 +34,7 @@ export function Showcase() {
         </div>
         <div className="pointer-events-auto flex flex-none flex-wrap items-center gap-2">
           <PowerButton />
-          <button type="button" className="btn-ghost !px-4" aria-label="Take screenshot" onClick={() => void takeScreenshot()}><Camera size={17} /></button>
+          <button type="button" className="btn-ghost !px-4" aria-label="Take screenshot" onClick={() => void scene.screenshot()}><Camera size={17} /></button>
           <button type="button" className="btn-ghost !px-4" aria-label="Share setup" onClick={() => void share()}><Share2 size={17} /></button>
           <button type="button" className="btn-ghost" onClick={() => enterMode("studio")}>
             <SlidersHorizontal size={16} />

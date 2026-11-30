@@ -12,7 +12,8 @@ import {
 } from "@/data/options";
 import { THEMES } from "@/data/themes";
 import { useSetup } from "@/store/setupStore";
-import { paintScreen } from "@/three/materials/screens";
+import { scene } from "@/store/sceneApi";
+import { useUi } from "@/store/uiStore";
 import type { Category, SetupConfig } from "@/types/setup";
 import { Heading, OptionRow, SwitchRow } from "../ui/controls";
 import { useEffect, useRef } from "react";
@@ -57,10 +58,11 @@ function Choices({ category }: { category: ChoiceKey }) {
 
 function ScreenThumb({ id }: { id: (typeof SCREEN_OPTIONS)[number]["id"] }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const ready = useUi((state) => state.sceneReady);
   const theme = useSetup((state) => state.config.theme);
   useEffect(() => {
-    if (ref.current) paintScreen(ref.current, id, THEMES[theme]);
-  }, [id, theme]);
+    if (ready && ref.current) scene.paintScreen(ref.current, id, THEMES[theme]);
+  }, [id, theme, ready]);
   return <canvas ref={ref} width={256} height={144} aria-hidden="true" className="aspect-video w-full rounded-[8px]" />;
 }
 

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { closePc, exitFocus, goToPreset, resetCamera, togglePower } from "@/store/actions";
 import { useUi } from "@/store/uiStore";
-import { exitDemo, pauseDemo, resumeDemo } from "@/three/animations/demoSequence";
+import { scene } from "@/store/sceneApi";
 import type { CameraPreset } from "@/types/setup";
 
 const PRESETS: CameraPreset[] = ["full", "desk", "pc", "workspace"];
@@ -15,7 +15,7 @@ export function useShortcuts(): void {
 
       if (event.key === "Escape") {
         if (ui.overlay) ui.patch({ overlay: null });
-        else if (ui.demo !== "idle") exitDemo();
+        else if (ui.demo !== "idle") scene.exitDemo();
         else if (ui.pcOpen) closePc();
         else if (ui.selected) exitFocus();
         return;
@@ -23,8 +23,8 @@ export function useShortcuts(): void {
       if (ui.demo !== "idle") {
         if (event.key === " " && !target?.matches("button")) {
           event.preventDefault();
-          if (ui.demo === "playing") pauseDemo();
-          else resumeDemo();
+          if (ui.demo === "playing") scene.pauseDemo();
+          else scene.resumeDemo();
         }
         return;
       }
