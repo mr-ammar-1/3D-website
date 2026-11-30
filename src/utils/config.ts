@@ -1,0 +1,133 @@
+import { createDefaultSetup } from "@/data/defaults";
+import {
+  ACCESSORY_IDS,
+  CASE_IDS,
+  CHAIR_IDS,
+  DESK_IDS,
+  KEYBOARD_IDS,
+  LIGHT_LEVELS,
+  LIGHT_ZONES,
+  MONITOR_IDS,
+  SCREEN_IDS,
+  THEME_IDS,
+  type SetupConfig,
+} from "@/types/setup";
+
+const STORAGE_KEY = "nexus.setup.v1";
+const SHARE_PARAM = "setup";
+/** Longest share payload that will be parsed. Real ones are ~600 characters. */
+const MAX_PAYLOAD = 4000;
+
+type Json = Record<string, unknown>;
+
+const isRecord = (value: unknown): value is Json =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isOneOf = <T extends string>(list: readonly T[], value: unknown): value is T =>
+  typeof value === "string" && (list as readonly string[]).includes(value);
+
+const isHex = (value: unknown): value is string =>
+  typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+
+const isLevel = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100;
+
+/**
+ * Validates an untrusted value against the config schema. Returns a fresh,
+ * fully-populated config, or null if anything is missing or out of range.
+ */
+export function parseConfig(value: unknown): SetupConfig | null {
+  if (!isRecord(value)) return null;
+  const { theme, desk, pcCase, monitor, keyboard, chair, screen, accessories, lighting, power } = value;
+
+  if (
+    !isOneOf(THEME_IDS, theme) ||
+    !isOneOf(DESK_IDS, desk) ||
+    !isOneOf(CASE_IDS, pcCase) ||
+    !isOneOf(MONITOR_IDS, monitor) ||
+    !isOneOf(KEYBOARD_IDS, keyboard) ||
+    !isOneOf(CHAIR_IDS, chair) ||
+    !isOneOf(SCREEN_IDS, screen) ||
+    typeof power !== "boolean" ||
+    !isRecord(accessories) ||
+    !isRecord(lighting) ||
+    !isRecord(lighting.levels) ||
+    !isRecord(lighting.zones) ||
+    typeof lighting.sync !== "boolean" ||
+    !isHex(lighting.color)
+  ) {
+    return null;
+  }
+
+  const config = createDefaultSetup();
+  Object.assign(config, { theme, desk, pcCase, monitor, keyboard, chair, screen, power });
+
+  for (const id of ACCESSORY_IDS) {
+    const on = accessories[id];
+    if (typeof on !== "boolean") return null;
+    config.accessories[id] = on;
+  }
+  for (const key of LIGHT_LEVELS) {
+    const level = lighting.levels[key];
+    if (!isLevel(level)) return null;
+    config.lighting.levels[key] = Math.round(level);
+  }
+  for (const zone of LIGHT_ZONES) {
+    const color = lighting.zones[zone];
+    if (!isHex(color)) return null;
+    config.lighting.zones[zone] = color.toLowerCase();
+  }
+  config.lighting.sync = lighting.sync;
+  config.lighting.color = lighting.color.toLowerCase();
+  return config;
+}
+
+export function encodeConfig(config: SetupConfig): string {
+  return btoa(JSON.stringify(config)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+
+export function decodeConfig(payload: string): SetupConfig | null {
+  if (!payload || payload.length > MAX_PAYLOAD || !/^[\w-]+$/.test(payload)) return null;
+  try {
+    return parseConfig(JSON.parse(atob(payload.replaceAll("-", "+").replaceAll("_", "/"))));
+  } catch {
+    return null;
+  }
+}
+
+export function buildShareUrl(config: SetupConfig): string {
+  const url = new URL(window.location.pathname, window.location.origin);
+  url.searchParams.set(SHARE_PARAM, encodeConfig(config));
+  return url.toString();
+}
+
+export type SharedResult = { status: "none" } | { status: "invalid" } | { status: "ok"; config: SetupConfig };
+
+export function readSharedConfig(search: string): SharedResult {
+  const payload = new URLSearchParams(search).get(SHARE_PARAM);
+  if (payload === null) return { status: "none" };
+  const config = decodeConfig(payload);
+  return config ? { status: "ok", config } : { status: "invalid" };
+}
+
+export function saveConfig(config: SetupConfig): boolean {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export type LoadResult = { status: "empty" } | { status: "invalid" } | { status: "ok"; config: SetupConfig };
+
+export function loadConfig(): LoadResult {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw === null) return { status: "empty" };
+    const config = parseConfig(JSON.parse(raw));
+    return config ? { status: "ok", config } : { status: "invalid" };
+  } catch {
+    return { status: "invalid" };
+  }
+}
