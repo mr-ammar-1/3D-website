@@ -1,11 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { MeshReflectorMaterial } from "@react-three/drei";
 import * as THREE from "three";
 import { useSetup } from "@/store/setupStore";
-import { selectTier, useUi } from "@/store/uiStore";
 import { mats } from "../materials/library";
-import { tex } from "../materials/textures";
 import { artwork, windowView } from "../materials/views";
 import { live } from "../scene/live";
 import { ROOM } from "../scene/layout";
@@ -33,52 +30,27 @@ function Corner({ p, r, size }: { p: V3; r?: V3; size: [number, number] }) {
   );
 }
 
-/** Upright plane with metre-scale UVs, as the reflector expects. */
-function floorPlane(): THREE.BufferGeometry {
+/** Floor plane with metre-scale UVs, so boards keep their real size. */
+function floorGeometry(): THREE.BufferGeometry {
   const geometry = new THREE.PlaneGeometry(W, D);
   const uv = geometry.getAttribute("uv");
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * W, uv.getY(i) * D);
-  return geometry;
+  return at(geometry, [0, 0, MID_Z], [-Math.PI / 2, 0, 0]);
 }
 
-const floorGeometry = () => at(floorPlane(), [0, 0, MID_Z], [-Math.PI / 2, 0, 0]);
-
+/** Light pooling on the boards stands in for a mirrored pass over the scene. */
 function Floor() {
-  const tier = useUi(selectTier);
-  const reflector = useRef<THREE.MeshStandardMaterial & { mixStrength?: number }>(null);
-
-  useFrame(() => {
-    const material = reflector.current;
-    if (!material) return;
-    material.color.copy(live.colors.floor);
-    material.mixStrength = 2.4 * live.levels.reflection;
-  });
-
-  if (tier !== "high") {
-    return (
-      <mesh geometry={shared("floor", floorGeometry)} material={mats().floor} receiveShadow />
-    );
-  }
+  const m = mats();
   return (
-    <mesh position={[0, 0, MID_Z]} rotation={[-Math.PI / 2, 0, 0]} geometry={shared("floor-plane", floorPlane)} receiveShadow>
-      <MeshReflectorMaterial
-        ref={reflector as never}
-        resolution={512}
-        blur={[220, 90]}
-        mixBlur={1.2}
-        mixStrength={2.4}
-        mirror={0.4}
-        depthScale={0.5}
-        minDepthThreshold={0.3}
-        maxDepthThreshold={1.2}
-        roughness={0.72}
-        metalness={0.25}
-        map={tex("planks")}
-        roughnessMap={tex("smudge")}
-        bumpMap={tex("planks")}
-        bumpScale={0.4}
-      />
-    </mesh>
+    <group>
+      <mesh geometry={shared("floor", floorGeometry)} material={m.floor} receiveShadow />
+      <mesh position={[0, 0.003, BACK + 0.5]} rotation={[-Math.PI / 2, 0, 0]} material={m.washFloorA} renderOrder={2}>
+        <planeGeometry args={[3.6, 1.0]} />
+      </mesh>
+      <mesh position={[ROOM.left + 0.55, 0.003, -0.55]} rotation={[-Math.PI / 2, 0, 0]} material={m.washFloorB} renderOrder={2}>
+        <planeGeometry args={[1.6, 2.4]} />
+      </mesh>
+    </group>
   );
 }
 

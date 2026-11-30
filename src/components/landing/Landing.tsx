@@ -2,7 +2,7 @@
 
 import { ArrowRight, Play } from "lucide-react";
 import { enterMode } from "@/store/actions";
-import { startDemo } from "@/three/animations/demoSequence";
+import { scene } from "@/store/sceneApi";
 
 export function Landing() {
   return (
@@ -22,7 +22,7 @@ export function Landing() {
             Start building
             <ArrowRight size={17} />
           </button>
-          <button type="button" className="btn-ghost" onClick={startDemo}>
+          <button type="button" className="btn-ghost" onClick={scene.startDemo}>
             <Play size={15} fill="currentColor" strokeWidth={0} />
             Explore experience
           </button>

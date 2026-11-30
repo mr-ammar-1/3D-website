@@ -37,7 +37,7 @@ function createLibrary() {
     panel: std({ roughness: 0.96, bumpMap: tex("weave"), bumpScale: 0.6 }),
     slat: std({ roughness: 0.62, map: tex("slatWood") }),
     ceiling: std({ roughness: 0.97 }),
-    floor: std({ roughness: 0.48, map: tex("planks"), roughnessMap: tex("smudge"), bumpMap: tex("planks"), bumpScale: 0.4 }),
+    floor: std({ roughness: 0.42, metalness: 0.12, map: tex("planks"), roughnessMap: tex("smudge"), bumpMap: tex("planks"), bumpScale: 0.4 }),
     rug: std({ roughness: 1, map: tex("rug"), bumpMap: tex("rug"), bumpScale: 2 }),
     trim: std({ roughness: 0.55, metalness: 0.25 }),
 
@@ -71,7 +71,7 @@ function createLibrary() {
     leatherWhite: std({ color: "#e7e6e4", roughness: 0.5, bumpMap: tex("plaster"), bumpScale: 0.25 }),
     leatherBlack: std({ color: "#17181c", roughness: 0.46, bumpMap: tex("plaster"), bumpScale: 0.25 }),
     meshBack: std({
-      color: "#202228",
+      color: "#33353d",
       roughness: 0.85,
       alphaMap: tex("mesh"),
       transparent: true,
@@ -134,6 +134,8 @@ function createLibrary() {
     washA: spill(tex("wash")),
     washB: spill(tex("wash")),
     washSign: spill(tex("glow")),
+    washFloorA: spill(tex("glow")),
+    washFloorB: spill(tex("glow")),
     washPc: spill(tex("glow")),
     washLamp: spill(tex("glow")),
     washHex: spill(tex("glow")),

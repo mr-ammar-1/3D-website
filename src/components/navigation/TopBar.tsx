@@ -4,8 +4,7 @@ import { Camera, Clapperboard, Menu, Save, Share2, X } from "lucide-react";
 import { useState } from "react";
 import { enterMode, save, share } from "@/store/actions";
 import { useUi } from "@/store/uiStore";
-import { startDemo } from "@/three/animations/demoSequence";
-import { takeScreenshot } from "@/three/interactions/screenshot";
+import { scene } from "@/store/sceneApi";
 import type { AppMode } from "@/types/setup";
 import { ThemeSelector } from "../studio/ThemeSelector";
 import { IconButton, Mark, Segmented } from "../ui/controls";
@@ -60,7 +59,7 @@ function MobileMenu() {
     { label: "Showcase", run: () => enterMode("showcase"), current: mode === "showcase" },
     { label: "Gallery", run: () => patch({ overlay: "gallery" }) },
     { label: "About", run: () => patch({ overlay: "about" }) },
-    { label: "Play demo", run: startDemo },
+    { label: "Play demo", run: scene.startDemo },
   ];
   return (
     <div className="relative">
@@ -98,9 +97,9 @@ function AppBar() {
         <button type="button" className={`${navItem} hidden xl:block`} onClick={() => patch({ overlay: "gallery" })}>Gallery</button>
         <button type="button" className={`${navItem} hidden xl:block`} onClick={() => patch({ overlay: "about" })}>About</button>
         <div className="glass flex rounded-[14px] p-[3px]">
-          <IconButton label="Play demo" onClick={startDemo}><Clapperboard size={17} strokeWidth={1.7} /></IconButton>
+          <IconButton label="Play demo" onClick={scene.startDemo}><Clapperboard size={17} strokeWidth={1.7} /></IconButton>
           <IconButton label="Save setup" onClick={save} className="max-[400px]:!hidden"><Save size={17} strokeWidth={1.7} /></IconButton>
-          <IconButton label="Take screenshot" onClick={() => void takeScreenshot()}><Camera size={17} strokeWidth={1.7} /></IconButton>
+          <IconButton label="Take screenshot" onClick={() => void scene.screenshot()}><Camera size={17} strokeWidth={1.7} /></IconButton>
           <IconButton label="Share setup" onClick={() => void share()}><Share2 size={17} strokeWidth={1.7} /></IconButton>
         </div>
         <div className="xl:hidden"><MobileMenu /></div>

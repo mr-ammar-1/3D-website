@@ -1,5 +1,6 @@
 import type { PerspectiveCamera, Vector3 } from "three";
 import * as THREE from "three";
+import { insets } from "@/store/sceneApi";
 import type { CameraPreset, CaseId, ComponentId, PcPartId } from "@/types/setup";
 import { CHAIR_POSE, PART_BOXES } from "./anchors";
 import { PC_PRESENT } from "./layout";
@@ -16,7 +17,7 @@ export interface View {
 export const FOV = 34;
 
 export const VIEWS = {
-  landing: { position: [0.7, 1.5, 3.5], target: [0.3, 1.24, -1.0], aspect: 1.06 },
+  landing: { position: [0.7, 1.5, 3.5], target: [0.36, 1.24, -1.0], aspect: 1.16 },
   full: { position: [1.75, 1.78, 4.0], target: [0.18, 1.2, -0.85], aspect: 1.3 },
   desk: { position: [0.62, 1.66, 1.35], target: [0.12, 0.98, -1.15], aspect: 1.3 },
   pc: { position: [1.18, 1.18, 0.45], target: [1.58, 0.86, -1.2], aspect: 0.9 },
@@ -72,19 +73,11 @@ export function partView(part: PcPartId, pcCase: CaseId, exploded: boolean): Vie
   return { target, position: [target[0] - 0.42, target[1] + 0.18, target[2] + 0.86], aspect: 0.85 };
 }
 
-/** Space covered by interface panels, in CSS pixels. */
-export interface Insets {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-}
-
 interface CameraState {
   camera: PerspectiveCamera | null;
   controls: { target: Vector3; enabled: boolean; update: () => void } | null;
   size: { width: number; height: number };
-  insets: Insets;
+  insets: typeof insets;
   /** Eased offsets currently applied to the projection. */
   shift: { x: number; y: number };
 }
@@ -93,13 +86,13 @@ export const cameraState: CameraState = {
   camera: null,
   controls: null,
   size: { width: 1, height: 1 },
-  insets: { left: 0, right: 0, top: 0, bottom: 0 },
+  insets,
   shift: { x: 0, y: 0 },
 };
 
 /** How far to pull a view back so it fits the uncovered part of the canvas. */
 export function fitFactor(aspect: number): number {
-  const { size, insets } = cameraState;
+  const { size } = cameraState;
   const freeW = Math.max(160, size.width - insets.left - insets.right);
   const freeH = Math.max(160, size.height - insets.top - insets.bottom);
   const byWidth = aspect / (freeW / size.height);

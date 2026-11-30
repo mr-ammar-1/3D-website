@@ -11,6 +11,7 @@ const geist = localFont({
 
 const geistMono = localFont({
   src: "./fonts/GeistMono-Variable.woff2",
+  preload: false,
   variable: "--font-geist-mono",
   weight: "100 900",
   display: "swap",

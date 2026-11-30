@@ -1,8 +1,7 @@
-import { flyTo, jumpTo } from "@/three/animations/cameraTransitions";
-import { FOCUS_VIEWS, partView, PRESET_VIEWS, VIEWS } from "@/three/scene/camera";
 import { COMPONENT_INFO } from "@/data/components";
 import type { AppMode, CameraPreset, ComponentId, PcPartId, SetupConfig } from "@/types/setup";
 import { buildShareUrl, loadConfig, saveConfig } from "@/utils/config";
+import { scene, type Shot } from "./sceneApi";
 import { useSetup } from "./setupStore";
 import { useUi } from "./uiStore";
 
@@ -12,17 +11,22 @@ const setup = () => useSetup.getState();
 /** Lets layout effects publish new panel insets before a view is fitted. */
 const afterLayout = (run: () => void) => requestAnimationFrame(() => requestAnimationFrame(run));
 
+/** Narrow desktops show one side panel at a time, so the room stays visible. */
+const compact = () => window.innerWidth < 1200;
+const showDetails = () => ({ rightOpen: true, leftOpen: compact() ? false : ui().leftOpen });
+
 const CLEARED = { selected: null, hovered: null, pcOpen: false, exploded: false, pcPart: null } as const;
 
 export function enterMode(mode: AppMode): void {
   ui().patch({ mode, overlay: null, preset: "full", sheetOpen: false, ...CLEARED });
-  const view = mode === "discover" ? VIEWS.landing : mode === "studio" ? VIEWS.full : VIEWS.showcase;
-  afterLayout(() => flyTo(view, { duration: mode === "studio" ? 2.4 : 2.2 }));
+  if (compact() && ui().leftOpen) ui().patch({ rightOpen: false });
+  const name = mode === "discover" ? "landing" : mode === "studio" ? "full" : "showcase";
+  afterLayout(() => scene.fly({ kind: "view", name }, mode === "studio" ? 2.4 : 2.2));
 }
 
 export function goToPreset(preset: CameraPreset, duration = 1.8): void {
   ui().patch({ preset, ...CLEARED });
-  void flyTo(PRESET_VIEWS[preset], { duration });
+  scene.fly({ kind: "preset", preset }, duration);
 }
 
 export function resetCamera(): void {
@@ -36,16 +40,16 @@ export function focusComponent(id: ComponentId): void {
     preset: null,
     category: COMPONENT_INFO[id].category,
     rightTab: "inspect",
-    rightOpen: true,
+    ...showDetails(),
     sheetTab: "inspect",
     sheetOpen: true,
   });
-  afterLayout(() => flyTo(FOCUS_VIEWS[id], { duration: 1.5 }));
+  afterLayout(() => scene.fly({ kind: "focus", id }, 1.5));
 }
 
 export function exitFocus(): void {
   ui().patch({ ...CLEARED, preset: "full", rightTab: "lighting", sheetOpen: false });
-  afterLayout(() => flyTo(VIEWS.full, { duration: 1.7 }));
+  afterLayout(() => scene.fly({ kind: "view", name: "full" }, 1.7));
 }
 
 export function openPc(): void {
@@ -55,32 +59,30 @@ export function openPc(): void {
     preset: null,
     pcOpen: true,
     rightTab: "inspect",
-    rightOpen: true,
+    ...showDetails(),
     sheetTab: "inspect",
     sheetOpen: true,
   });
-  afterLayout(() => flyTo(VIEWS.explore, { duration: 2 }));
+  afterLayout(() => scene.fly({ kind: "view", name: "explore" }, 2));
 }
 
 export function closePc(): void {
   ui().patch({ pcOpen: false, exploded: false, pcPart: null });
-  afterLayout(() => flyTo(FOCUS_VIEWS.pcCase, { duration: 1.9 }));
+  afterLayout(() => scene.fly({ kind: "focus", id: "pcCase" }, 1.9));
 }
 
 export function setExploded(exploded: boolean): void {
   ui().patch({ exploded, pcPart: null });
-  afterLayout(() => flyTo(exploded ? VIEWS.exploded : VIEWS.explore, { duration: 1.9 }));
+  afterLayout(() => scene.fly({ kind: "view", name: exploded ? "exploded" : "explore" }, 1.9));
 }
 
 export function selectPart(part: PcPartId | null): void {
-  ui().patch({ pcPart: part, rightTab: "inspect", rightOpen: true, sheetTab: "inspect", sheetOpen: true });
+  ui().patch({ pcPart: part, rightTab: "inspect", ...showDetails(), sheetTab: "inspect", sheetOpen: true });
   const { exploded } = ui();
-  const view = part
-    ? partView(part, setup().config.pcCase, exploded)
-    : exploded
-      ? VIEWS.exploded
-      : VIEWS.explore;
-  afterLayout(() => flyTo(view, { duration: 1.3 }));
+  const shot: Shot = part
+    ? { kind: "part", part, pcCase: setup().config.pcCase, exploded }
+    : { kind: "view", name: exploded ? "exploded" : "explore" };
+  afterLayout(() => scene.fly(shot, 1.3));
 }
 
 export function togglePower(): void {
@@ -124,5 +126,3 @@ export async function share(): Promise<void> {
     ui().notify("Copy was blocked, so the link is in the address bar");
   }
 }
-
-export { jumpTo };

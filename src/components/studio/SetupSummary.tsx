@@ -14,7 +14,7 @@ import {
 import { THEMES } from "@/data/themes";
 import { load, reset, save, share } from "@/store/actions";
 import { useSetup } from "@/store/setupStore";
-import { takeScreenshot } from "@/three/interactions/screenshot";
+import { scene } from "@/store/sceneApi";
 
 export function useSummaryRows(): [string, string][] {
   const config = useSetup((state) => state.config);
@@ -48,7 +48,7 @@ const ACTIONS = [
   { label: "Save", icon: Save, run: save },
   { label: "Load", icon: FolderOpen, run: load },
   { label: "Share", icon: Share2, run: () => void share() },
-  { label: "Screenshot", icon: Download, run: () => void takeScreenshot() },
+  { label: "Screenshot", icon: Download, run: () => void scene.screenshot() },
   { label: "Reset", icon: RotateCcw, run: reset },
 ];
 

@@ -19,7 +19,13 @@ export function Effects({ samples }: { samples: number }) {
   const dpr = useThree((state) => state.viewport.dpr);
 
   const pipeline = useMemo(() => {
-    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples });
+    // Packed HDR halves the bandwidth of every pass where the GPU can render to it.
+    const packed = gl.extensions.has("EXT_color_buffer_float");
+    const target = new THREE.WebGLRenderTarget(1, 1, {
+      samples,
+      type: packed ? THREE.UnsignedInt101111Type : THREE.HalfFloatType,
+      format: packed ? THREE.RGBFormat : THREE.RGBAFormat,
+    });
     const instance = new EffectComposer(gl, target);
     instance.addPass(new RenderPass(scene, camera));
     const glow = new UnrealBloomPass(new THREE.Vector2(1, 1), BLOOM, 0.6, 1);
@@ -43,6 +49,8 @@ export function Effects({ samples }: { samples: number }) {
   useEffect(() => {
     pipeline.instance.setPixelRatio(dpr);
     pipeline.instance.setSize(size.width, size.height);
+    // Bloom is a blur; half resolution looks the same at a quarter of the cost.
+    pipeline.glow.setSize((size.width * dpr) / 2, (size.height * dpr) / 2);
   }, [pipeline, dpr, size]);
 
   useFrame((_, dt) => {

@@ -114,6 +114,7 @@ export function CameraRig() {
     }
   }, -1);
 
+  const portrait = size.width / size.height < 1.4;
   const locked = mode === "discover" || demo !== "idle";
   return (
     <OrbitControls
@@ -127,7 +128,7 @@ export function CameraRig() {
       rotateSpeed={0.55}
       zoomSpeed={0.7}
       minDistance={0.55}
-      maxDistance={8.5}
+      maxDistance={portrait ? 13.5 : 10}
       minPolarAngle={0.55}
       maxPolarAngle={1.53}
       minAzimuthAngle={pcOpen ? -1.9 : -1.3}
