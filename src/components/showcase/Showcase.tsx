@@ -1,9 +1,10 @@
 "use client";
 
-import { Camera, Share2, SlidersHorizontal } from "lucide-react";
+import { Camera, Orbit, Share2, SlidersHorizontal, Volume2, VolumeX } from "lucide-react";
 import { THEMES } from "@/data/themes";
-import { enterMode, share } from "@/store/actions";
+import { enterMode, share, toggleAudio, toggleAutoOrbit } from "@/store/actions";
 import { useSetup } from "@/store/setupStore";
+import { useUi } from "@/store/uiStore";
 import { scene } from "@/store/sceneApi";
 import { PowerButton, SystemStatus } from "../studio/CameraControls";
 import { LightSwatches, useSummaryRows } from "../studio/SetupSummary";
@@ -11,7 +12,9 @@ import { LightSwatches, useSummaryRows } from "../studio/SetupSummary";
 /** The finished setup, with the interface reduced to a caption. */
 export function Showcase() {
   const theme = useSetup((state) => state.config.theme);
-  const rows = useSummaryRows().filter(([name]) => !["Theme", "Extras", "Screen"].includes(name));
+  const autoOrbit = useUi((state) => state.autoOrbit);
+  const audioEnabled = useUi((state) => state.audioEnabled);
+  const rows = useSummaryRows().filter(([name]) => !["Theme", "Extras", "Screen", "Weather"].includes(name));
   return (
     <>
       <div className="edge-scrim pointer-events-none absolute inset-0 z-10" />
@@ -34,6 +37,24 @@ export function Showcase() {
         </div>
         <div className="pointer-events-auto flex flex-none flex-wrap items-center gap-2">
           <PowerButton />
+          <button
+            type="button"
+            className={`btn-ghost !px-4 ${autoOrbit ? "!border-violet/60 !text-violet" : ""}`}
+            aria-label="Toggle turntable auto-orbit"
+            aria-pressed={autoOrbit}
+            onClick={toggleAutoOrbit}
+          >
+            <Orbit size={17} />
+          </button>
+          <button
+            type="button"
+            className={`btn-ghost !px-4 ${audioEnabled ? "!border-violet/60 !text-violet" : ""}`}
+            aria-label={audioEnabled ? "Mute audio" : "Enable soundscape"}
+            aria-pressed={audioEnabled}
+            onClick={toggleAudio}
+          >
+            {audioEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
+          </button>
           <button type="button" className="btn-ghost !px-4" aria-label="Take screenshot" onClick={() => void scene.screenshot()}><Camera size={17} /></button>
           <button type="button" className="btn-ghost !px-4" aria-label="Share setup" onClick={() => void share()}><Share2 size={17} /></button>
           <button type="button" className="btn-ghost" onClick={() => enterMode("studio")}>

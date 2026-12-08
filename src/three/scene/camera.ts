@@ -48,6 +48,8 @@ export const FOCUS_VIEWS: Record<ComponentId, View> = {
   plant: { position: [-0.7, 1.25, 1.75], target: [-2.5, 0.75, -0.4], aspect: 0.9 },
   lamp: { position: [-0.45, 1.3, 0.15], target: [-0.98, 0.98, -1.0], aspect: 0.9 },
   decor: { position: [-1.35, 1.6, 0.75], target: [-2.3, 1.35, -1.6], aspect: 0.9 },
+  streamDeck: { position: [-0.25, 1.15, -0.25], target: [-0.46, 0.8, -0.86], aspect: 0.9 },
+  clock: { position: [0.18, 1.08, -0.35], target: [0, 0.78, -1.16], aspect: 0.95 },
 };
 
 const scratch = new THREE.Vector3();

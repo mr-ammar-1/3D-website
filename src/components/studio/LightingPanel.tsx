@@ -1,16 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { COLOR_PRESETS, LEVEL_LABELS, ZONE_LABELS } from "@/data/options";
+import { COLOR_PRESETS, LEVEL_LABELS, RGB_MODE_OPTIONS, WEATHER_OPTIONS, ZONE_LABELS } from "@/data/options";
+import { setAudioVolume, toggleAudio } from "@/store/actions";
 import { useSetup } from "@/store/setupStore";
+import { useUi } from "@/store/uiStore";
 import { LIGHT_LEVELS, LIGHT_ZONES, type LightZone } from "@/types/setup";
 import { Heading, Segmented, Slider, SwitchRow } from "../ui/controls";
 
 export function LightingPanel() {
   const lighting = useSetup((state) => state.config.lighting);
+  const weather = useSetup((state) => state.config.weather);
+  const set = useSetup((state) => state.set);
   const setLevel = useSetup((state) => state.setLevel);
   const setSync = useSetup((state) => state.setSync);
+  const setRgbMode = useSetup((state) => state.setRgbMode);
   const setColor = useSetup((state) => state.setColor);
+  const audioEnabled = useUi((state) => state.audioEnabled);
+  const audioVolume = useUi((state) => state.audioVolume);
   const [zone, setZone] = useState<LightZone>("desk");
   const color = lighting.sync ? lighting.color : lighting.zones[zone];
 
@@ -23,6 +30,27 @@ export function LightingPanel() {
             <Slider key={key} label={LEVEL_LABELS[key]} value={lighting.levels[key]} onChange={(value) => setLevel(key, value)} />
           ))}
         </div>
+      </section>
+
+      <section className="grid gap-2.5">
+        <Heading>RGB effect</Heading>
+        <Segmented label="RGB effect" value={lighting.mode} options={RGB_MODE_OPTIONS} onChange={setRgbMode} />
+      </section>
+
+      <section className="grid gap-2.5">
+        <Heading>Outside weather</Heading>
+        <Segmented label="Window weather" value={weather} options={WEATHER_OPTIONS} onChange={(value) => set("weather", value)} />
+      </section>
+
+      <section className="grid gap-2">
+        <Heading>Room soundscape</Heading>
+        <SwitchRow
+          label="Ambient audio"
+          note={audioEnabled ? "PC fans, keys and weather" : "Muted"}
+          on={audioEnabled}
+          onToggle={toggleAudio}
+        />
+        {audioEnabled && <Slider label="Volume" value={audioVolume} onChange={setAudioVolume} />}
       </section>
 
       <section className="grid gap-3">

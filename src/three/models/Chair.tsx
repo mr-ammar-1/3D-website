@@ -1,5 +1,8 @@
+import { useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useSetup } from "@/store/setupStore";
+import { useUi } from "@/store/uiStore";
 import { CHAIR_POSE } from "../scene/anchors";
 import { mats } from "../materials/library";
 import { at, capsule, cushion, cyl, rbox, rod, roundOutline, shared, torus, tube, type V3 } from "../utils/geometry";
@@ -191,8 +194,18 @@ function Office() {
 
 export function Chair() {
   const chair = useSetup((state) => state.config.chair);
+  const group = useRef<THREE.Group>(null);
+
+  useFrame(({ clock }, dt) => {
+    if (!group.current) return;
+    const focused = useUi.getState().selected === "chair";
+    const sway = focused ? Math.sin(clock.elapsedTime * 1.1) * 0.08 : 0;
+    const goal = CHAIR_POSE.yaw + sway;
+    group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, goal, 5, dt);
+  });
+
   return (
-    <group position={CHAIR_POSE.position} rotation={[0, CHAIR_POSE.yaw, 0]}>
+    <group ref={group} position={CHAIR_POSE.position} rotation={[0, CHAIR_POSE.yaw, 0]}>
       <Pop id={chair}>
         {chair === "ergonomic" ? <Ergonomic /> : chair === "gaming" ? <Gaming /> : <Office />}
       </Pop>

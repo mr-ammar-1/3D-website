@@ -1,14 +1,18 @@
 import type {
   AccessoryId,
+  BuildTier,
   CaseId,
   Category,
   ChairId,
   DeskId,
+  DeskPose,
   KeyboardId,
   LightLevel,
   LightZone,
   MonitorId,
+  RgbMode,
   ScreenId,
+  WeatherId,
 } from "@/types/setup";
 
 export interface Option<T extends string> {
@@ -25,10 +29,21 @@ export const DESK_OPTIONS: Option<DeskId>[] = [
   { id: "oak", label: "White oak", note: "Pale, soft satin", swatch: ["#dcc39c", "#b5956a"] },
 ];
 
+export const DESK_POSE_OPTIONS: { id: DeskPose; label: string; note: string }[] = [
+  { id: "sit", label: "Sitting", note: "74 cm height" },
+  { id: "stand", label: "Standing", note: "106 cm height" },
+];
+
 export const CASE_OPTIONS: Option<CaseId>[] = [
   { id: "black", label: "Black tower", note: "Mid-tower, tinted glass", swatch: ["#2c2e35", "#0d0e12"] },
   { id: "white", label: "White tower", note: "Mid-tower, clear glass", swatch: ["#f4f5f7", "#c3c8d0"] },
   { id: "compact", label: "Compact case", note: "Small form factor, slat front", swatch: ["#6d5844", "#23262c"] },
+];
+
+export const BUILD_TIER_OPTIONS: { id: BuildTier; label: string; note: string }[] = [
+  { id: "starter", label: "Starter", note: "8-core · 32 GB · 12 GB GPU" },
+  { id: "creator", label: "Creator", note: "16-core · 64 GB · 16 GB GPU" },
+  { id: "flagship", label: "Flagship", note: "24-core · 128 GB · 24 GB GPU" },
 ];
 
 export const MONITOR_OPTIONS: Option<MonitorId>[] = [
@@ -54,6 +69,8 @@ export const ACCESSORY_OPTIONS: { id: AccessoryId; label: string; note: string }
   { id: "headphones", label: "Headphones", note: "On a desk stand" },
   { id: "microphone", label: "Microphone", note: "Boom arm" },
   { id: "speakers", label: "Speakers", note: "Bookshelf pair" },
+  { id: "streamDeck", label: "Macro pad", note: "15-key studio deck" },
+  { id: "clock", label: "Desk clock", note: "LED time bar" },
   { id: "plant", label: "Plants", note: "Desk and floor" },
   { id: "lamp", label: "Desk lamp", note: "Casts real light" },
   { id: "decor", label: "Decor", note: "Shelf and desk objects" },
@@ -65,6 +82,21 @@ export const SCREEN_OPTIONS: { id: ScreenId; label: string; note: string }[] = [
   { id: "terminal", label: "Terminal", note: "Live shell" },
   { id: "game", label: "Horizon", note: "Game wallpaper" },
   { id: "dashboard", label: "Telemetry", note: "System dashboard" },
+  { id: "music", label: "Spectrum", note: "Live audio visualizer" },
+  { id: "zen", label: "Focus", note: "Ambient clock & waves" },
+];
+
+export const RGB_MODE_OPTIONS: { id: RgbMode; label: string }[] = [
+  { id: "steady", label: "Steady" },
+  { id: "wave", label: "Wave" },
+  { id: "pulse", label: "Pulse" },
+  { id: "reactive", label: "Reactive" },
+];
+
+export const WEATHER_OPTIONS: { id: WeatherId; label: string }[] = [
+  { id: "clear", label: "Clear" },
+  { id: "rain", label: "Rain" },
+  { id: "snow", label: "Snow" },
 ];
 
 export const CATEGORIES: { id: Category; label: string }[] = [

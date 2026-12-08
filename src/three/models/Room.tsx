@@ -5,7 +5,7 @@ import { BRAND } from "@/data/brand";
 import { useSetup } from "@/store/setupStore";
 import { mats } from "../materials/library";
 import { artwork, windowView } from "../materials/views";
-import { live } from "../scene/live";
+import { live, rig } from "../scene/live";
 import { ROOM } from "../scene/layout";
 import { at, box, capsule, cushion, extrude, merge, rbox, rod, roundedRect, shared, type V3 } from "../utils/geometry";
 
@@ -226,9 +226,17 @@ function HexLights() {
   useFrame(({ clock }) => {
     const mesh = tiles.current;
     if (!mesh) return;
+    const mode = useSetup.getState().config.lighting.mode;
+    const speed = mode === "wave" ? 1.45 : mode === "pulse" ? 2.1 : 0.55;
     HEX.forEach(([x, y], i) => {
-      const t = 0.5 + 0.5 * Math.sin(clock.elapsedTime * 0.55 + x * 1.5 + y * 1.1);
-      hexColor.copy(live.colors.accent).lerp(live.colors.secondary, t).multiplyScalar(0.45 + 0.55 * Math.abs(t - 0.5) * 2);
+      const t = 0.5 + 0.5 * Math.sin(clock.elapsedTime * speed + x * 1.5 + y * 1.1);
+      const scale =
+        mode === "pulse"
+          ? 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(clock.elapsedTime * 2.1))
+          : mode === "reactive"
+            ? 0.45 + 0.9 * rig.rgbEnergy
+            : 0.45 + 0.55 * Math.abs(t - 0.5) * 2;
+      hexColor.copy(live.colors.accent).lerp(live.colors.secondary, t).multiplyScalar(scale);
       mesh.setColorAt(i, hexColor);
     });
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -298,6 +306,7 @@ const WINDOW = { z: 0.35, y: 1.55, w: 2.5, h: 1.7 };
 
 function WindowView() {
   const theme = useSetup((state) => state.config.theme);
+  const weather = useSetup((state) => state.config.weather);
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -306,12 +315,59 @@ function WindowView() {
           uB: { value: windowView("cyberpunk") as THREE.Texture },
           uMix: { value: 1 },
           uGain: { value: 0.8 },
+          uTime: { value: 0 },
+          uRain: { value: 0 },
+          uSnow: { value: 0 },
         },
         vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
         fragmentShader: `
-          uniform sampler2D uA; uniform sampler2D uB; uniform float uMix; uniform float uGain; varying vec2 vUv;
+          uniform sampler2D uA; uniform sampler2D uB; uniform float uMix; uniform float uGain;
+          uniform float uTime; uniform float uRain; uniform float uSnow;
+          varying vec2 vUv;
+
+          float hash(vec2 p) {
+            return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+          }
+
+          float rainLayer(vec2 uv, float scale, float speed) {
+            vec2 g = uv * vec2(scale, scale * 0.16);
+            g.y += uTime * speed;
+            vec2 id = floor(g);
+            vec2 f = fract(g);
+            float h = hash(id);
+            float col = step(0.84, h);
+            float x = abs(f.x - (0.2 + 0.6 * fract(h * 17.3)));
+            float y = smoothstep(0.0, 0.35, f.y) * (1.0 - smoothstep(0.35, 0.95, f.y));
+            return col * (1.0 - smoothstep(0.0, 0.09, x)) * y;
+          }
+
+          float snowLayer(vec2 uv, float scale, float speed) {
+            vec2 g = uv * scale;
+            g.y += uTime * speed;
+            g.x += sin(uTime * 0.7 + g.y * 0.4) * 0.28;
+            vec2 id = floor(g);
+            vec2 f = fract(g) - 0.5;
+            float h = hash(id);
+            float active = step(0.86, h);
+            vec2 offset = vec2(fract(h * 13.7) - 0.5, fract(h * 29.1) - 0.5) * 0.55;
+            float d = length(f - offset);
+            return active * (1.0 - smoothstep(0.04, 0.16, d));
+          }
+
           void main(){
             vec3 c = mix(texture2D(uA, vUv).rgb, texture2D(uB, vUv).rgb, smoothstep(0.0, 1.0, uMix));
+            if (uRain > 0.01) {
+              float r = rainLayer(vUv + vec2(0.0, 0.1), 42.0, 4.6) * 0.65
+                      + rainLayer(vUv + vec2(0.37, 0.0), 68.0, 6.2) * 0.45;
+              c = mix(c, c * vec3(0.78, 0.85, 0.96), uRain * 0.38);
+              c += vec3(0.65, 0.82, 1.0) * r * uRain * 0.55;
+            }
+            if (uSnow > 0.01) {
+              float s = snowLayer(vUv, 14.0, 0.48) * 0.75
+                      + snowLayer(vUv + vec2(0.41, 0.19), 24.0, 0.32) * 0.5;
+              c = mix(c, c * vec3(0.88, 0.92, 0.98), uSnow * 0.25);
+              c += vec3(0.95, 0.97, 1.0) * s * uSnow * 0.75;
+            }
             gl_FragColor = vec4(c * uGain, 1.0);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
@@ -336,6 +392,10 @@ function WindowView() {
     const u = uniforms.current;
     u.uMix.value = Math.min(1, u.uMix.value + dt * 0.9);
     u.uGain.value = 0.55 + live.levels.moonOn * 0.022;
+    u.uTime.value += dt;
+    const k = 1 - Math.exp(-dt * 4);
+    u.uRain.value += ((weather === "rain" ? 1 : 0) - u.uRain.value) * k;
+    u.uSnow.value += ((weather === "snow" ? 1 : 0) - u.uSnow.value) * k;
   });
 
   return (

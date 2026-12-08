@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { ThemeDef } from "@/data/themes";
 import { BRAND, BRAND_SPACED } from "@/data/brand";
+import { soundscape } from "@/audio/soundscape";
 import type { ScreenId } from "@/types/setup";
 import { seeded } from "../utils/random";
 import { canvasTexture } from "./textures";
@@ -442,12 +443,157 @@ const drawDashboard: DrawScreen = ({ ctx, w, h, slot, time, theme }) => {
   }
 };
 
+const drawMusic: DrawScreen = ({ ctx, w, h, slot, time, theme }) => {
+  const { accent, secondary } = theme.colors;
+  ctx.fillStyle = vertical(ctx, h, [[0, "#08090f"], [0.6, "#101220"], [1, "#090a10"]]);
+  ctx.fillRect(0, 0, w, h);
+
+  const energy = soundscape.getEnergy(time);
+  const glow = ctx.createRadialGradient(w * 0.3, h * 0.45, 0, w * 0.3, h * 0.45, h * 0.75);
+  glow.addColorStop(0, accent);
+  glow.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.globalAlpha = 0.22 + energy * 0.22;
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = 1;
+
+  if (slot === 0) {
+    // Album disc on the left.
+    const cx = w * 0.22;
+    const cy = h * 0.43;
+    const r = h * 0.21;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(time * 0.45);
+    ctx.fillStyle = "#161822";
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = h * 0.012;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.68, 0, Math.PI * 1.4);
+    ctx.stroke();
+    ctx.strokeStyle = secondary;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.46, Math.PI * 0.4, Math.PI * 1.85);
+    ctx.stroke();
+    ctx.fillStyle = "#e8ecf2";
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Track info + progress bar.
+    ctx.fillStyle = "#f4f6fa";
+    ctx.textAlign = "left";
+    ctx.font = `600 ${h * 0.056}px ${SANS}`;
+    ctx.fillText("Midnight Telemetry", w * 0.38, h * 0.33);
+    ctx.fillStyle = "#8a94a6";
+    ctx.font = `400 ${h * 0.032}px ${SANS}`;
+    ctx.fillText(`${BRAND} Sessions · 92 BPM`, w * 0.38, h * 0.39);
+
+    const bx = w * 0.38;
+    const bw = w * 0.52;
+    const by = h * 0.46;
+    ctx.fillStyle = "rgba(255,255,255,0.12)";
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, h * 0.014, h * 0.007);
+    ctx.fill();
+    const prog = (time * 0.03) % 1;
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw * prog, h * 0.014, h * 0.007);
+    ctx.fill();
+  }
+
+  // Spectrum bars across bottom (full width on side monitors).
+  const bars = slot === 0 ? 36 : 24;
+  const x0 = slot === 0 ? w * 0.08 : w * 0.08;
+  const span = slot === 0 ? w * 0.84 : w * 0.84;
+  const baseY = slot === 0 ? h * 0.88 : h * 0.78;
+  const maxH = slot === 0 ? h * 0.28 : h * 0.46;
+  const step = span / bars;
+
+  for (let i = 0; i < bars; i++) {
+    const u = i / bars;
+    const amp =
+      0.18 +
+      0.55 * Math.abs(Math.sin(time * 3.4 + i * 0.45 + slot)) * (0.55 + energy * 0.85) +
+      0.22 * Math.abs(Math.cos(time * 5.2 - i * 0.28));
+    const bh = Math.min(maxH, amp * maxH);
+    ctx.fillStyle = i % 2 === 0 ? accent : secondary;
+    ctx.globalAlpha = 0.72 + 0.28 * (1 - u * 0.3);
+    ctx.beginPath();
+    ctx.roundRect(x0 + i * step, baseY - bh, step * 0.68, bh, step * 0.25);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+};
+
+const drawZen: DrawScreen = ({ ctx, w, h, slot, time, theme }) => {
+  const { accent, secondary } = theme.colors;
+  ctx.fillStyle = vertical(ctx, h, [[0, "#090b10"], [0.55, "#10131b"], [1, "#07080c"]]);
+  ctx.fillRect(0, 0, w, h);
+
+  // Soft horizon sine waves.
+  for (let layer = 0; layer < 4; layer++) {
+    ctx.strokeStyle = layer % 2 === 0 ? accent : secondary;
+    ctx.globalAlpha = 0.14 + layer * 0.06;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 0; x <= w; x += 14) {
+      const u = x / w + slot * 0.8;
+      const y = h * (0.7 + layer * 0.04) + Math.sin(u * 4.5 + time * (0.4 + layer * 0.1) + layer) * h * 0.05;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  if (slot === 0) {
+    const breathe = 0.85 + 0.15 * Math.sin(time * 0.9);
+    const cx = w / 2;
+    const cy = h * 0.42;
+    ctx.strokeStyle = accent;
+    ctx.globalAlpha = 0.28;
+    ctx.lineWidth = h * 0.008;
+    ctx.beginPath();
+    ctx.arc(cx, cy, h * 0.26 * breathe, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, "0");
+    const mm = String(now.getMinutes()).padStart(2, "0");
+    ctx.fillStyle = "#f2f4f8";
+    ctx.textAlign = "center";
+    ctx.font = `300 ${h * 0.145}px ${SANS}`;
+    ctx.fillText(`${hh}:${mm}`, cx, cy + h * 0.045);
+
+    ctx.fillStyle = "#8a94a4";
+    ctx.font = `500 ${h * 0.028}px ${MONO}`;
+    ctx.fillText("DEEP FOCUS · BREATHE", cx, cy + h * 0.12);
+  } else {
+    ctx.fillStyle = "#cfd6e0";
+    ctx.textAlign = "center";
+    ctx.font = `500 ${h * 0.048}px ${SANS}`;
+    ctx.fillText(slot === 1 ? "25:00" : "03 / 04", w / 2, h * 0.44);
+    ctx.fillStyle = "#778190";
+    ctx.font = `400 ${h * 0.026}px ${MONO}`;
+    ctx.fillText(slot === 1 ? "SESSION TIMER" : "BLOCKS COMPLETE", w / 2, h * 0.52);
+  }
+};
+
 const screens: Record<ScreenId, { draw: DrawScreen; live: boolean }> = {
   nebula: { draw: drawNebula, live: false },
   code: { draw: drawCode, live: false },
   terminal: { draw: drawTerminal, live: true },
   game: { draw: drawGame, live: false },
   dashboard: { draw: drawDashboard, live: true },
+  music: { draw: drawMusic, live: true },
+  zen: { draw: drawZen, live: true },
 };
 
 /** Colour the display throws onto the desk. */
@@ -463,6 +609,10 @@ export function screenGlow(screen: ScreenId, theme: ThemeDef): string {
       return "#ff9a82";
     case "dashboard":
       return theme.colors.secondary;
+    case "music":
+      return theme.colors.accent;
+    case "zen":
+      return slightly(theme.colors.accent);
   }
 }
 

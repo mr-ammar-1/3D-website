@@ -1,9 +1,10 @@
+import { soundscape } from "@/audio/soundscape";
 import { COMPONENT_INFO } from "@/data/components";
 import type { AppMode, CameraPreset, ComponentId, PcPartId, SetupConfig } from "@/types/setup";
 import { buildShareUrl, loadConfig, saveConfig } from "@/utils/config";
 import { scene, type Shot } from "./sceneApi";
 import { useSetup } from "./setupStore";
-import { useUi } from "./uiStore";
+import { useUi, type CameraBookmark } from "./uiStore";
 
 const ui = () => useUi.getState();
 const setup = () => useSetup.getState();
@@ -86,7 +87,115 @@ export function selectPart(part: PcPartId | null): void {
 }
 
 export function togglePower(): void {
-  setup().setPower(!setup().config.power);
+  const next = !setup().config.power;
+  setup().setPower(next);
+  soundscape.playPower(next);
+}
+
+export function toggleAudio(): void {
+  const next = !ui().audioEnabled;
+  ui().patch({ audioEnabled: next });
+  soundscape.sync();
+  if (next) soundscape.playUiTap();
+  ui().notify(next ? "Room soundscape on" : "Room soundscape muted");
+}
+
+export function setAudioVolume(audioVolume: number): void {
+  ui().patch({ audioVolume });
+  soundscape.sync();
+}
+
+export function undoSetup(): void {
+  if (setup().undo()) {
+    soundscape.playUiTap();
+    ui().notify("Undid last change");
+  }
+}
+
+export function redoSetup(): void {
+  if (setup().redo()) {
+    soundscape.playUiTap();
+    ui().notify("Redid change");
+  }
+}
+
+export function randomizeSetup(): void {
+  setup().randomize();
+  soundscape.playUiTap();
+  ui().notify("Generated a random setup");
+}
+
+export function toggleAutoOrbit(): void {
+  const next = !ui().autoOrbit;
+  ui().patch({ autoOrbit: next, ...(next ? { preset: null } : {}) });
+  soundscape.playUiTap();
+}
+
+const BOOKMARK_KEY = "duskvora.bookmarks.v1";
+
+export function loadBookmarks(): void {
+  try {
+    const raw = localStorage.getItem(BOOKMARK_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length !== 3) return;
+    const clean = parsed.map((item) => {
+      if (
+        item &&
+        typeof item === "object" &&
+        Array.isArray(item.position) &&
+        item.position.length === 3 &&
+        Array.isArray(item.target) &&
+        item.target.length === 3 &&
+        item.position.every((n: unknown) => typeof n === "number" && Number.isFinite(n)) &&
+        item.target.every((n: unknown) => typeof n === "number" && Number.isFinite(n))
+      ) {
+        return { position: item.position, target: item.target } as CameraBookmark;
+      }
+      return null;
+    });
+    ui().patch({ bookmarks: clean });
+  } catch {
+    // Ignore invalid local storage.
+  }
+}
+
+export function saveCameraBookmark(slot: number): void {
+  const mark = scene.captureCamera();
+  if (!mark) return;
+  const next = [...ui().bookmarks];
+  next[slot] = mark;
+  ui().patch({ bookmarks: next });
+  try {
+    localStorage.setItem(BOOKMARK_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage denial.
+  }
+  soundscape.playUiTap();
+  ui().notify(`Saved angle ${slot + 1}`);
+}
+
+export function goToBookmark(slot: number): void {
+  const mark = ui().bookmarks[slot];
+  if (!mark) {
+    saveCameraBookmark(slot);
+    return;
+  }
+  ui().patch({ ...CLEARED, preset: null, autoOrbit: false });
+  scene.fly({ kind: "bookmark", bookmark: mark }, 1.5);
+  soundscape.playUiTap();
+}
+
+export function clearBookmark(slot: number): void {
+  const next = [...ui().bookmarks];
+  next[slot] = null;
+  ui().patch({ bookmarks: next });
+  try {
+    localStorage.setItem(BOOKMARK_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage denial.
+  }
+  ui().notify(`Cleared angle ${slot + 1}`);
 }
 
 export function save(): void {

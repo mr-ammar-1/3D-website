@@ -40,6 +40,8 @@ export const HIT_BOXES: Partial<Record<ComponentId, HitBox[]>> = {
   ],
   lamp: [{ center: [-0.94, DESK.top + 0.24, -1.0], size: [0.46, 0.5, 0.34] }],
   decor: [{ center: [-2.3, 1.78, -1.62], size: [1.24, 0.78, 0.28] }],
+  streamDeck: [{ center: [-0.46, DESK.top + 0.05, -0.86], size: [0.15, 0.11, 0.11], yaw: 0.26 }],
+  clock: [{ center: [0, DESK.top + 0.03, -1.16], size: [0.24, 0.08, 0.08] }],
 };
 
 export interface PartBox {

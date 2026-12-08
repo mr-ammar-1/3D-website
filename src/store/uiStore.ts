@@ -20,6 +20,11 @@ export interface Toast {
   tone: "info" | "error";
 }
 
+export interface CameraBookmark {
+  position: [number, number, number];
+  target: [number, number, number];
+}
+
 interface UiStore {
   mode: AppMode;
   overlay: Overlay;
@@ -43,6 +48,11 @@ interface UiStore {
   pcOpen: boolean;
   exploded: boolean;
   pcPart: PcPartId | null;
+
+  autoOrbit: boolean;
+  audioEnabled: boolean;
+  audioVolume: number;
+  bookmarks: (CameraBookmark | null)[];
 
   demo: DemoStatus;
   demoStep: string;
@@ -81,6 +91,11 @@ export const useUi = create<UiStore>()((set) => ({
   pcOpen: false,
   exploded: false,
   pcPart: null,
+
+  autoOrbit: false,
+  audioEnabled: false,
+  audioVolume: 65,
+  bookmarks: [null, null, null],
 
   demo: "idle",
   demoStep: "",

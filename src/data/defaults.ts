@@ -8,6 +8,7 @@ export function lightingFor(theme: ThemeId): LightingState {
     sync: false,
     color: rgb.color,
     zones: { ...rgb.zones },
+    mode: "steady",
   };
 }
 
@@ -15,11 +16,14 @@ export function createDefaultSetup(): SetupConfig {
   return {
     theme: "cyberpunk",
     desk: "walnut",
+    deskPose: "sit",
     pcCase: "black",
+    buildTier: "creator",
     monitor: "dual",
     keyboard: "rgb",
     chair: "ergonomic",
     screen: "nebula",
+    weather: "clear",
     accessories: {
       headphones: true,
       microphone: true,
@@ -27,6 +31,8 @@ export function createDefaultSetup(): SetupConfig {
       plant: true,
       lamp: true,
       decor: true,
+      streamDeck: true,
+      clock: true,
     },
     lighting: lightingFor("cyberpunk"),
     power: false,

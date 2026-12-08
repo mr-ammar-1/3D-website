@@ -4,7 +4,8 @@ import dynamic from "next/dynamic";
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { useDesktop } from "@/hooks/useMedia";
 import { useShortcuts } from "@/hooks/useShortcuts";
-import { enterMode } from "@/store/actions";
+import { soundscape } from "@/audio/soundscape";
+import { enterMode, loadBookmarks } from "@/store/actions";
 import { useSetup } from "@/store/setupStore";
 import { useUi } from "@/store/uiStore";
 import { insets as cameraInsets } from "@/store/sceneApi";
@@ -102,6 +103,21 @@ export default function App() {
   useCameraInsets();
   useSharedSetup();
   useShortcuts();
+
+  useEffect(() => {
+    loadBookmarks();
+    const unsubSetup = useSetup.subscribe(() => soundscape.sync());
+    const unsubUi = useUi.subscribe((state, prev) => {
+      if (state.audioEnabled !== prev.audioEnabled || state.audioVolume !== prev.audioVolume) {
+        soundscape.sync();
+      }
+    });
+    return () => {
+      unsubSetup();
+      unsubUi();
+      soundscape.dispose();
+    };
+  }, []);
 
   return (
     <main className={`fixed inset-0 overflow-hidden bg-bg select-none ${ready ? "" : "is-loading"}`}>

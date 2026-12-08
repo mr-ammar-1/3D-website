@@ -1,5 +1,17 @@
 import { useEffect } from "react";
-import { closePc, exitFocus, goToPreset, resetCamera, togglePower } from "@/store/actions";
+import { soundscape } from "@/audio/soundscape";
+import {
+  closePc,
+  exitFocus,
+  goToPreset,
+  randomizeSetup,
+  redoSetup,
+  resetCamera,
+  toggleAudio,
+  toggleAutoOrbit,
+  togglePower,
+  undoSetup,
+} from "@/store/actions";
 import { useUi } from "@/store/uiStore";
 import { scene } from "@/store/sceneApi";
 import type { CameraPreset } from "@/types/setup";
@@ -10,8 +22,23 @@ export function useShortcuts(): void {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (event.metaKey || event.ctrlKey || event.altKey || target?.matches("input, textarea, select")) return;
+      if (target?.matches("input, textarea, select")) return;
       const ui = useUi.getState();
+
+      if ((event.metaKey || event.ctrlKey) && !event.altKey) {
+        const lower = event.key.toLowerCase();
+        if (lower === "z") {
+          event.preventDefault();
+          if (event.shiftKey) redoSetup();
+          else undoSetup();
+        } else if (lower === "y") {
+          event.preventDefault();
+          redoSetup();
+        }
+        return;
+      }
+
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
 
       if (event.key === "Escape") {
         if (ui.overlay) ui.patch({ overlay: null });
@@ -28,11 +55,42 @@ export function useShortcuts(): void {
         }
         return;
       }
-      if (ui.mode !== "studio" || ui.overlay) return;
-      const index = ["1", "2", "3", "4"].indexOf(event.key);
-      if (index >= 0) goToPreset(PRESETS[index]);
-      else if (event.key === "0") resetCamera();
-      else if (event.key.toLowerCase() === "p") togglePower();
+      if (ui.overlay || ui.mode === "discover") return;
+
+      const lower = event.key.toLowerCase();
+      if (lower === "m") {
+        toggleAudio();
+        return;
+      }
+      if (lower === "o") {
+        toggleAutoOrbit();
+        return;
+      }
+      if (ui.mode === "studio") {
+        const index = ["1", "2", "3", "4"].indexOf(event.key);
+        if (index >= 0) {
+          goToPreset(PRESETS[index]);
+          return;
+        }
+        if (event.key === "0") {
+          resetCamera();
+          return;
+        }
+        if (lower === "p") {
+          togglePower();
+          return;
+        }
+        if (lower === "r") {
+          randomizeSetup();
+          return;
+        }
+      }
+
+      // Any regular key triggers a subtle 3D keyboard ripple + switch click.
+      if (event.key.length === 1 && !event.repeat) {
+        scene.triggerKeyRipple(0.8);
+        soundscape.playKeyClick(0.95);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

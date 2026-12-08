@@ -12,6 +12,11 @@ const KEYS: [string, string][] = [
   ["1 2 3 4", "Camera views"],
   ["0", "Reset the camera"],
   ["P", "Power on or off"],
+  ["O", "Turntable auto-orbit"],
+  ["M", "Room soundscape"],
+  ["R", "Randomize setup"],
+  ["Ctrl / Cmd + Z", "Undo or redo"],
+  ["Type any letter", "Keyboard switch ripple"],
   ["Esc", "Step back"],
 ];
 
