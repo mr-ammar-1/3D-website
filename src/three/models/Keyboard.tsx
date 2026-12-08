@@ -74,6 +74,15 @@ const quaternion = new THREE.Quaternion();
 const color = new THREE.Color();
 const hsl = { h: 0, s: 0, l: 0 };
 
+const rippleState = { strength: 0, originX: 0, time: 0 };
+
+/** Triggers an outward light & keycap ripple across the keyboard. */
+export function triggerKeyRipple(intensity = 1): void {
+  rippleState.strength = Math.min(1.5, rippleState.strength + intensity);
+  rippleState.originX = (Math.random() - 0.5) * 0.24;
+  rippleState.time = 0;
+}
+
 function Board({ variant }: { variant: KeyboardId }) {
   const caps = useRef<THREE.InstancedMesh>(null);
   const spec = CAPS[variant];
@@ -101,30 +110,68 @@ function Board({ variant }: { variant: KeyboardId }) {
     mesh.computeBoundingSphere();
   }, [spec]);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, dt) => {
     const mesh = caps.current;
     if (!mesh) return;
     const power = powerOf("keyboard");
     const gain = live.sliders.deskLed * 0.4 + 0.6;
+    if (rippleState.strength > 0.001) {
+      rippleState.time += dt;
+      rippleState.strength = Math.max(0, rippleState.strength - dt * 2.4);
+    }
+
     if (variant !== "rgb") {
-      materialRef.current.emissiveIntensity = 0;
+      materialRef.current.emissiveIntensity = rippleState.strength * 0.35;
+      if (rippleState.strength > 0.001) {
+        KEYS.forEach((key, i) => {
+          const dist = Math.abs(key.x - rippleState.originX);
+          const wave = Math.exp(-Math.pow((dist - rippleState.time * 0.55) * 18, 2)) * rippleState.strength;
+          quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), (key.row - 3) * -0.035);
+          matrix.compose(
+            new THREE.Vector3(key.x, 0.0165 + Math.abs(key.row - 3.2) * 0.0007 - wave * 0.0028, key.z),
+            quaternion,
+            new THREE.Vector3((key.width * U - 0.0012) / 0.0174, 1, 1),
+          );
+          mesh.setMatrixAt(i, matrix);
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+      }
       return;
     }
-    materialRef.current.emissiveIntensity = power * spec.glow * gain * (1 + rig.surge);
+    materialRef.current.emissiveIntensity = power * spec.glow * gain * (1 + rig.surge + rippleState.strength * 0.45);
     if (power < 0.01) return;
     const t = clock.elapsedTime;
     live.zones.keyboard.getHSL(hsl);
-    const sync = useSetup.getState().config.lighting.sync;
+    const { sync, mode } = useSetup.getState().config.lighting;
     KEYS.forEach((key, i) => {
-      const phase = key.x * 14 + key.z * 8 - t * 1.6;
+      const phase = key.x * 14 + key.z * 8 - t * (mode === "wave" ? 2.8 : 1.6);
       // A synced board holds one hue and only breathes; otherwise hue travels.
-      const shift = sync ? 0 : Math.sin(phase) * 0.1;
-      const breathe = 0.72 + 0.28 * Math.sin(phase * 1.3);
+      const shift = sync && mode !== "wave" ? 0 : Math.sin(phase) * (mode === "wave" ? 0.25 : 0.1);
+      const breathe =
+        mode === "pulse"
+          ? 0.55 + 0.45 * Math.sin(t * 2.1)
+          : mode === "reactive"
+            ? 0.6 + 0.55 * rig.rgbEnergy
+            : 0.72 + 0.28 * Math.sin(phase * 1.3);
+      const dist = Math.abs(key.x - rippleState.originX);
+      const wave = rippleState.strength > 0.001
+        ? Math.exp(-Math.pow((dist - rippleState.time * 0.55) * 18, 2)) * rippleState.strength
+        : 0;
       const reveal = THREE.MathUtils.clamp(power * 1.5 - (key.x / WIDTH + 0.5) * 0.5, 0, 1);
-      color.setHSL((hsl.h + shift + 1) % 1, hsl.s, hsl.l).multiplyScalar(breathe * reveal);
+      color.setHSL((hsl.h + shift + wave * 0.12 + 1) % 1, hsl.s, Math.min(0.85, hsl.l + wave * 0.22)).multiplyScalar((breathe + wave * 0.65) * reveal);
       mesh.setColorAt(i, color);
+      if (rippleState.strength > 0.001) {
+        quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), (key.row - 3) * -0.035);
+        matrix.compose(
+          new THREE.Vector3(key.x, 0.0165 + Math.abs(key.row - 3.2) * 0.0007 - wave * 0.0028, key.z),
+          quaternion,
+          new THREE.Vector3((key.width * U - 0.0012) / 0.0174, 1, 1),
+        );
+        mesh.setMatrixAt(i, matrix);
+      }
     });
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    if (rippleState.strength > 0.001) mesh.instanceMatrix.needsUpdate = true;
   });
 
   const body = variant === "white" ? m.offWhite : variant === "rgb" ? m.metalDark : m.metalBlack;
@@ -153,11 +200,17 @@ const mouseShape = (v: THREE.Vector3) => {
 
 export function Keyboard() {
   const variant = useSetup((state) => state.config.keyboard);
+  const root = useRef<THREE.Group>(null);
   const m = mats();
   const light = variant === "white";
   const y = DESK.top;
+
+  useFrame(() => {
+    if (root.current) root.current.position.y = rig.deskLift;
+  });
+
   return (
-    <group>
+    <group ref={root}>
       {/* Desk mat */}
       <mesh position={[0.05, y + 0.0032, -0.9]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[0.94, 0.385]} />

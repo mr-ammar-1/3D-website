@@ -1,10 +1,15 @@
 "use client";
 
+import { Keyboard } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { soundscape } from "@/audio/soundscape";
 import {
   ACCESSORY_OPTIONS,
+  BUILD_TIER_OPTIONS,
   CASE_OPTIONS,
   CHAIR_OPTIONS,
   DESK_OPTIONS,
+  DESK_POSE_OPTIONS,
   KEYBOARD_OPTIONS,
   MONITOR_OPTIONS,
   SCREEN_OPTIONS,
@@ -15,8 +20,7 @@ import { useSetup } from "@/store/setupStore";
 import { scene } from "@/store/sceneApi";
 import { useUi } from "@/store/uiStore";
 import type { Category, SetupConfig } from "@/types/setup";
-import { Heading, OptionRow, SwitchRow } from "../ui/controls";
-import { useEffect, useRef } from "react";
+import { Heading, OptionRow, Segmented, SwitchRow } from "../ui/controls";
 
 type ChoiceKey = Exclude<Category, "accessories">;
 
@@ -105,12 +109,61 @@ function AccessoryToggles() {
   );
 }
 
+function DeskPoseControl() {
+  const pose = useSetup((state) => state.config.deskPose);
+  const set = useSetup((state) => state.set);
+  return (
+    <div>
+      <Heading>Desk height</Heading>
+      <Segmented
+        label="Desk height"
+        value={pose}
+        options={DESK_POSE_OPTIONS.map(({ id, label }) => ({ id, label }))}
+        onChange={(value) => set("deskPose", value)}
+      />
+    </div>
+  );
+}
+
+function BuildTierControl() {
+  const buildTier = useSetup((state) => state.config.buildTier);
+  const set = useSetup((state) => state.set);
+  const current = BUILD_TIER_OPTIONS.find((item) => item.id === buildTier);
+  return (
+    <div>
+      <Heading aside={<span className="text-[11px] text-muted">{current?.note}</span>}>Hardware tier</Heading>
+      <Segmented
+        label="Hardware tier"
+        value={buildTier}
+        options={BUILD_TIER_OPTIONS.map(({ id, label }) => ({ id, label }))}
+        onChange={(value) => set("buildTier", value)}
+      />
+    </div>
+  );
+}
+
+function KeyboardTestButton() {
+  const run = () => {
+    scene.triggerKeyRipple(1.1);
+    soundscape.playKeyClick(1);
+  };
+  return (
+    <button type="button" onClick={run} className="btn-ghost w-full">
+      <Keyboard size={16} />
+      Test key ripple
+    </button>
+  );
+}
+
 export function OptionGroup({ category }: { category: Category }) {
   if (category === "accessories") return <AccessoryToggles />;
   return (
     <div className="grid gap-5">
       <Choices category={category} />
+      {category === "desk" && <DeskPoseControl />}
+      {category === "pcCase" && <BuildTierControl />}
       {category === "monitor" && <ScreenPicker />}
+      {category === "keyboard" && <KeyboardTestButton />}
     </div>
   );
 }

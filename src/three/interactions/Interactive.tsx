@@ -8,6 +8,7 @@ import { useSetup } from "@/store/setupStore";
 import { useUi } from "@/store/uiStore";
 import type { ComponentId } from "@/types/setup";
 import { mats } from "../materials/library";
+import { rig } from "../scene/live";
 import { HIT_BOXES, monitorBox, type HitBox } from "../scene/anchors";
 import { box, shared } from "../utils/geometry";
 
@@ -52,11 +53,18 @@ export function Brackets({ size, strength }: { size: V3; strength: number }) {
 }
 
 /** One clickable volume with its hover and selection feedback. */
-export function Target({ id, hit, label = true }: { id: ComponentId; hit: HitBox; label?: boolean }) {
+export function Target({ id, hit, label = true, deskBound = false }: { id: ComponentId; hit: HitBox; label?: boolean; deskBound?: boolean }) {
+  const group = useRef<THREE.Group>(null);
   const selected = useUi((state) => state.selected === id && !state.pcOpen);
   const hovered = useUi((state) => state.hovered === id);
   const enabled = useUi((state) => state.mode === "studio" && state.demo === "idle" && !state.pcOpen && !state.overlay);
   const showLabel = label && hovered && !selected && enabled;
+
+  useFrame(() => {
+    if (group.current && deskBound) {
+      group.current.position.y = hit.center[1] + rig.deskLift;
+    }
+  });
 
   const handlers = enabled
     ? {
@@ -84,7 +92,7 @@ export function Target({ id, hit, label = true }: { id: ComponentId; hit: HitBox
   }, [enabled]);
 
   return (
-    <group position={hit.center} rotation={[0, hit.yaw ?? 0, 0]}>
+    <group ref={group} position={hit.center} rotation={[0, hit.yaw ?? 0, 0]}>
       <mesh material={mats().proxy} {...handlers}>
         <boxGeometry args={hit.size} />
       </mesh>
@@ -98,7 +106,8 @@ export function Target({ id, hit, label = true }: { id: ComponentId; hit: HitBox
   );
 }
 
-const ACCESSORY_TARGETS: ComponentId[] = ["headphones", "microphone", "speakers", "plant", "lamp", "decor"];
+const ACCESSORY_TARGETS: ComponentId[] = ["headphones", "microphone", "speakers", "streamDeck", "clock", "plant", "lamp", "decor"];
+const DESK_BOUND_IDS = new Set<ComponentId>(["desk", "monitor", "keyboard", "headphones", "microphone", "speakers", "streamDeck", "clock", "lamp"]);
 
 export function Targets() {
   const monitor = useSetup((state) => state.config.monitor);
@@ -106,12 +115,12 @@ export function Targets() {
   const box = useMemo(() => monitorBox(monitor), [monitor]);
   return (
     <group>
-      <Target id="monitor" hit={box} />
+      <Target id="monitor" hit={box} deskBound />
       {(["desk", "keyboard", "chair"] as const).map((id) =>
-        HIT_BOXES[id]?.map((hit, i) => <Target key={`${id}-${i}`} id={id} hit={hit} label={i === 0} />),
+        HIT_BOXES[id]?.map((hit, i) => <Target key={`${id}-${i}`} id={id} hit={hit} label={i === 0} deskBound={DESK_BOUND_IDS.has(id)} />),
       )}
       {ACCESSORY_TARGETS.filter((id) => accessories[id as keyof typeof accessories]).map((id) =>
-        HIT_BOXES[id]?.map((hit, i) => <Target key={`${id}-${i}`} id={id} hit={hit} label={i === 0} />),
+        HIT_BOXES[id]?.map((hit, i) => <Target key={`${id}-${i}`} id={id} hit={hit} label={i === 0} deskBound={DESK_BOUND_IDS.has(id) || (id === "plant" && i === 1)} />),
       )}
     </group>
   );

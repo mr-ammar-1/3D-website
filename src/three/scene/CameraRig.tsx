@@ -20,6 +20,7 @@ export function CameraRig() {
   const mode = useUi((state) => state.mode);
   const demo = useUi((state) => state.demo);
   const pcOpen = useUi((state) => state.pcOpen);
+  const autoOrbit = useUi((state) => state.autoOrbit);
   const pointer = useRef({ x: 0, y: 0 });
   const applied = useRef(new THREE.Vector3());
 
@@ -133,7 +134,8 @@ export function CameraRig() {
       maxPolarAngle={1.53}
       minAzimuthAngle={pcOpen ? -1.9 : -1.3}
       maxAzimuthAngle={pcOpen ? 1.6 : 1.3}
-      autoRotate={false}
+      autoRotate={autoOrbit && !locked && !isFlying()}
+      autoRotateSpeed={0.65}
     />
   );
 }

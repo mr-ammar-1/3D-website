@@ -2,15 +2,19 @@ import { BRAND_SLUG } from "@/data/brand";
 import { createDefaultSetup } from "@/data/defaults";
 import {
   ACCESSORY_IDS,
+  BUILD_TIER_IDS,
   CASE_IDS,
   CHAIR_IDS,
   DESK_IDS,
+  DESK_POSE_IDS,
   KEYBOARD_IDS,
   LIGHT_LEVELS,
   LIGHT_ZONES,
   MONITOR_IDS,
+  RGB_MODE_IDS,
   SCREEN_IDS,
   THEME_IDS,
+  WEATHER_IDS,
   type SetupConfig,
 } from "@/types/setup";
 
@@ -35,38 +39,75 @@ const isHex = (value: unknown): value is string =>
 const isLevel = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100;
 
+const LEGACY_ACCESSORY_IDS = ["headphones", "microphone", "speakers", "plant", "lamp", "decor"] as const;
+
 /**
  * Validates an untrusted value against the config schema. Returns a fresh,
  * fully-populated config, or null if anything is missing or out of range.
  */
 export function parseConfig(value: unknown): SetupConfig | null {
   if (!isRecord(value)) return null;
-  const { theme, desk, pcCase, monitor, keyboard, chair, screen, accessories, lighting, power } = value;
+  const {
+    theme,
+    desk,
+    deskPose,
+    pcCase,
+    buildTier,
+    monitor,
+    keyboard,
+    chair,
+    screen,
+    weather,
+    accessories,
+    lighting,
+    power,
+  } = value;
 
   if (
     !isOneOf(THEME_IDS, theme) ||
     !isOneOf(DESK_IDS, desk) ||
+    (deskPose !== undefined && !isOneOf(DESK_POSE_IDS, deskPose)) ||
     !isOneOf(CASE_IDS, pcCase) ||
+    (buildTier !== undefined && !isOneOf(BUILD_TIER_IDS, buildTier)) ||
     !isOneOf(MONITOR_IDS, monitor) ||
     !isOneOf(KEYBOARD_IDS, keyboard) ||
     !isOneOf(CHAIR_IDS, chair) ||
     !isOneOf(SCREEN_IDS, screen) ||
+    (weather !== undefined && !isOneOf(WEATHER_IDS, weather)) ||
     typeof power !== "boolean" ||
     !isRecord(accessories) ||
     !isRecord(lighting) ||
     !isRecord(lighting.levels) ||
     !isRecord(lighting.zones) ||
     typeof lighting.sync !== "boolean" ||
-    !isHex(lighting.color)
+    !isHex(lighting.color) ||
+    (lighting.mode !== undefined && !isOneOf(RGB_MODE_IDS, lighting.mode))
   ) {
     return null;
   }
 
   const config = createDefaultSetup();
-  Object.assign(config, { theme, desk, pcCase, monitor, keyboard, chair, screen, power });
+  Object.assign(config, {
+    theme,
+    desk,
+    deskPose: deskPose ?? config.deskPose,
+    pcCase,
+    buildTier: buildTier ?? config.buildTier,
+    monitor,
+    keyboard,
+    chair,
+    screen,
+    weather: weather ?? config.weather,
+    power,
+  });
 
   for (const id of ACCESSORY_IDS) {
     const on = accessories[id];
+    const isLegacy = (LEGACY_ACCESSORY_IDS as readonly string[]).includes(id);
+    if (on === undefined && !isLegacy) {
+      config.accessories[id] = false;
+      continue;
+    }
     if (typeof on !== "boolean") return null;
     config.accessories[id] = on;
   }
@@ -82,6 +123,7 @@ export function parseConfig(value: unknown): SetupConfig | null {
   }
   config.lighting.sync = lighting.sync;
   config.lighting.color = lighting.color.toLowerCase();
+  config.lighting.mode = lighting.mode ?? "steady";
   return config;
 }
 

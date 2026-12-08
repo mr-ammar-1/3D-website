@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { soundscape } from "@/audio/soundscape";
 import { THEMES } from "@/data/themes";
 import { useSetup } from "@/store/setupStore";
 import { selectTier, useUi } from "@/store/uiStore";
-import type { LightingState, LightZone, SetupConfig } from "@/types/setup";
+import type { BuildTier, LightingState, LightZone, SetupConfig } from "@/types/setup";
 import { mats } from "../materials/library";
 import { screenGlow } from "../materials/screens";
 import { prefersReducedMotion } from "../utils/motion";
@@ -28,6 +29,12 @@ const SHELLS = {
   compactLight: { body: "#dfe3e8", inner: "#bcc3cc", fan: "#d8dce2", gpu: "#ccd2d9", glass: "#c4d2e0", opacity: 0.12 },
 } as const;
 
+const TIER_FAN_MULT: Record<BuildTier, number> = {
+  starter: 0.82,
+  creator: 1,
+  flagship: 1.28,
+};
+
 /** Eases every light and material in the room toward the current setup. */
 export function Director() {
   const tier = useUi(selectTier);
@@ -37,7 +44,7 @@ export function Director() {
   const coveB = useRef<THREE.PointLight>(null);
   const desk = useRef<THREE.PointLight>(null);
   const screen = useRef<THREE.SpotLight>(null);
-  const shadows = useRef({ until: 0, present: -1, explode: -1, panel: -1, wall: true, config: null as SetupConfig | null });
+  const shadows = useRef({ until: 0, present: -1, explode: -1, panel: -1, deskLift: -1, wall: true, config: null as SetupConfig | null });
   const scene = useThree((state) => state.scene);
 
   useThemeEnvironment();
@@ -66,7 +73,12 @@ export function Director() {
     const { config } = useSetup.getState();
     const { lighting } = config;
     const theme = THEMES[config.theme];
-    stepLive(dt, config.theme, lighting.levels, zoneColor(lighting), screenGlow(config.screen, theme));
+    const energy = lighting.mode === "reactive" ? soundscape.getEnergy(clock.elapsedTime) : 0;
+    stepLive(dt, config.theme, lighting.levels, zoneColor(lighting), screenGlow(config.screen, theme), lighting.mode, clock.elapsedTime, energy);
+
+    const targetLift = config.deskPose === "stand" ? 0.32 : 0;
+    rig.deskLift = THREE.MathUtils.damp(rig.deskLift, targetLift, 7, dt);
+    if (Math.abs(rig.deskLift - targetLift) < 0.0005) rig.deskLift = targetLift;
 
     const { colors: c, levels: l, sliders, zones } = live;
     const m = mats();
@@ -121,14 +133,23 @@ export function Director() {
       coveB.current.intensity = level("fillIdle", "fillOn") * 0.62 * sliders.ambient * room;
     }
     if (desk.current) {
+      desk.current.position.y = 0.66 + rig.deskLift;
       desk.current.color.copy(zones.desk);
       desk.current.intensity = deskP * sliders.deskLed * 0.5 * room * surge;
     }
     if (screen.current) {
       // One light does two jobs: monitor glow, or the spotlight on a presented PC.
       const d = rig.dim;
-      screen.current.position.lerpVectors(GLOW.position, SPOT.position, d);
-      screen.current.target.position.lerpVectors(GLOW.target, SPOT.target, d);
+      screen.current.position.set(
+        THREE.MathUtils.lerp(GLOW.position.x, SPOT.position.x, d),
+        THREE.MathUtils.lerp(GLOW.position.y + rig.deskLift, SPOT.position.y, d),
+        THREE.MathUtils.lerp(GLOW.position.z, SPOT.position.z, d),
+      );
+      screen.current.target.position.set(
+        THREE.MathUtils.lerp(GLOW.target.x, SPOT.target.x, d),
+        THREE.MathUtils.lerp(GLOW.target.y + rig.deskLift, SPOT.target.y, d),
+        THREE.MathUtils.lerp(GLOW.target.z, SPOT.target.z, d),
+      );
       screen.current.angle = THREE.MathUtils.lerp(1.15, 0.36, d);
       screen.current.distance = THREE.MathUtils.lerp(3.2, 6, d);
       screen.current.color.copy(live.screen).lerp(SPOT.color, d);
@@ -139,8 +160,8 @@ export function Director() {
     // Shadows re-render only while something that casts one is moving.
     const cast = shadows.current;
     const wall = camera.position.x > ROOM.left;
-    if (cast.config !== config || cast.present !== rig.present || cast.explode !== rig.explode || cast.panel !== rig.panel || cast.wall !== wall) {
-      Object.assign(cast, { config, present: rig.present, explode: rig.explode, panel: rig.panel, wall, until: clock.elapsedTime + 1.3 });
+    if (cast.config !== config || cast.present !== rig.present || cast.explode !== rig.explode || cast.panel !== rig.panel || cast.deskLift !== rig.deskLift || cast.wall !== wall) {
+      Object.assign(cast, { config, present: rig.present, explode: rig.explode, panel: rig.panel, deskLift: rig.deskLift, wall, until: clock.elapsedTime + 1.3 });
     }
     const moving = clock.elapsedTime < cast.until;
     for (const light of [key.current, moon.current]) {
@@ -185,7 +206,7 @@ export function Director() {
     wash(m.washLamp, mix.set("#ffcf94"), (0.03 + powerOf("ambient") * 0.1) * sliders.ambient * room);
 
     // Fans
-    const speed = (powerOf("fans") * 13 * dt) / (prefersReducedMotion() ? 5 : 1);
+    const speed = (powerOf("fans") * 13 * TIER_FAN_MULT[config.buildTier] * dt) / (prefersReducedMotion() ? 5 : 1);
     if (speed > 0.0001) fans.forEach((multiplier, object) => (object.rotation.z -= speed * multiplier));
   }, -2);
 

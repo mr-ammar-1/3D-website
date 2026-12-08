@@ -1,5 +1,6 @@
 import type { ThemeDef } from "@/data/themes";
 import type { CameraPreset, CaseId, ComponentId, PcPartId, ScreenId } from "@/types/setup";
+import type { CameraBookmark } from "./uiStore";
 
 /**
  * The seam between the interface and the 3D scene. The interface never imports
@@ -10,7 +11,8 @@ export type Shot =
   | { kind: "view"; name: "landing" | "full" | "showcase" | "explore" | "exploded" }
   | { kind: "preset"; preset: CameraPreset }
   | { kind: "focus"; id: ComponentId }
-  | { kind: "part"; part: PcPartId; pcCase: CaseId; exploded: boolean };
+  | { kind: "part"; part: PcPartId; pcCase: CaseId; exploded: boolean }
+  | { kind: "bookmark"; bookmark: CameraBookmark };
 
 export interface SceneApi {
   fly: (shot: Shot, duration: number) => void;
@@ -22,6 +24,8 @@ export interface SceneApi {
   demoProgress: () => number;
   screenshot: () => Promise<void>;
   paintScreen: (canvas: HTMLCanvasElement, screen: ScreenId, theme: ThemeDef) => void;
+  captureCamera: () => CameraBookmark | null;
+  triggerKeyRipple: (intensity?: number) => void;
 }
 
 let api: SceneApi | null = null;
@@ -55,6 +59,8 @@ export const scene = {
   demoProgress: () => api?.demoProgress() ?? 0,
   screenshot: () => api?.screenshot(),
   paintScreen: (canvas: HTMLCanvasElement, screen: ScreenId, theme: ThemeDef) => api?.paintScreen(canvas, screen, theme),
+  captureCamera: (): CameraBookmark | null => api?.captureCamera() ?? null,
+  triggerKeyRipple: (intensity = 1) => api?.triggerKeyRipple(intensity),
 };
 
 /** Space covered by interface panels, in CSS pixels. Read by the camera. */

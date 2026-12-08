@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { THEMES, type ThemeDef } from "@/data/themes";
-import { LIGHT_LEVELS, LIGHT_ZONES, type LightLevel, type LightZone, type ThemeId } from "@/types/setup";
+import { LIGHT_LEVELS, LIGHT_ZONES, type LightLevel, type LightZone, type RgbMode, type ThemeId } from "@/types/setup";
 
 /**
  * Mutable scene state. GSAP writes to `rig`, the director eases `live` toward
@@ -22,6 +22,10 @@ export const rig = {
   explode: 0,
   /** Room dimming while inspecting the PC. */
   dim: 0,
+  /** Standing desk height offset in metres (0 = sitting, 0.32 = standing). */
+  deskLift: 0,
+  /** Real-time audio / reactive pulse energy (0-1). */
+  rgbEnergy: 0,
   fovKick: 0,
   intro: 0,
 };
@@ -68,6 +72,7 @@ export const live = {
 const colorKeys = Object.keys(initial.colors) as ColorKey[];
 const levelKeys = Object.keys(initial.levels) as LevelKey[];
 const target = new THREE.Color();
+const hsl = { h: 0, s: 0, l: 0 };
 
 /** Eases every live value toward the given configuration. */
 export function stepLive(
@@ -76,6 +81,9 @@ export function stepLive(
   sliders: Record<LightLevel, number>,
   zoneColor: (zone: LightZone) => string,
   screenColor: string,
+  rgbMode: RgbMode = "steady",
+  elapsed = 0,
+  energy = 0,
 ): void {
   const k = 1 - Math.exp(-dt * 3.2);
   const quick = 1 - Math.exp(-dt * 9);
@@ -83,7 +91,27 @@ export function stepLive(
   for (const key of colorKeys) live.colors[key].lerp(goal.colors[key], k);
   for (const key of levelKeys) live.levels[key] += (goal.levels[key] - live.levels[key]) * k;
   for (const key of LIGHT_LEVELS) live.sliders[key] += (sliders[key] / 50 - live.sliders[key]) * quick;
-  for (const zone of LIGHT_ZONES) live.zones[zone].lerp(target.set(zoneColor(zone)), k * 1.4 > 1 ? 1 : k * 1.4);
+
+  rig.rgbEnergy += (energy - rig.rgbEnergy) * quick;
+
+  LIGHT_ZONES.forEach((zone, index) => {
+    target.set(zoneColor(zone));
+    if (rgbMode === "wave") {
+      target.getHSL(hsl);
+      const shift = (elapsed * 0.14 + index * 0.18) % 1;
+      target.setHSL((hsl.h + shift) % 1, Math.max(0.55, hsl.s), hsl.l);
+    } else if (rgbMode === "pulse") {
+      const wave = 0.55 + 0.45 * Math.sin(elapsed * 2.1);
+      target.multiplyScalar(wave);
+    } else if (rgbMode === "reactive") {
+      target.getHSL(hsl);
+      const boost = 0.55 + rig.rgbEnergy * 0.85;
+      target.setHSL((hsl.h + rig.rgbEnergy * 0.12 + index * 0.05) % 1, hsl.s, Math.min(0.75, hsl.l * boost));
+    }
+    const zoneLerp = rgbMode === "steady" ? Math.min(1, k * 1.4) : Math.min(1, dt * 12);
+    live.zones[zone].lerp(target, zoneLerp);
+  });
+
   live.screen.lerp(target.set(screenColor), k);
 }
 

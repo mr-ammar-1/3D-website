@@ -1,9 +1,10 @@
 "use client";
 
-import { Camera, Clapperboard, Menu, Save, Share2, X } from "lucide-react";
+import { Camera, Clapperboard, Menu, Redo2, Save, Share2, Shuffle, Undo2, Volume2, VolumeX, X } from "lucide-react";
 import { useState } from "react";
 import { BRAND } from "@/data/brand";
-import { enterMode, save, share } from "@/store/actions";
+import { enterMode, randomizeSetup, redoSetup, save, share, toggleAudio, undoSetup } from "@/store/actions";
+import { useSetup } from "@/store/setupStore";
 import { useUi } from "@/store/uiStore";
 import { scene } from "@/store/sceneApi";
 import type { AppMode } from "@/types/setup";
@@ -82,6 +83,9 @@ function MobileMenu() {
 
 function AppBar() {
   const mode = useUi((state) => state.mode);
+  const audioEnabled = useUi((state) => state.audioEnabled);
+  const canUndo = useSetup((state) => state.past.length > 0);
+  const canRedo = useSetup((state) => state.future.length > 0);
   const patch = useUi((state) => state.patch);
   return (
     <header className="absolute inset-x-0 top-0 z-30 flex h-[68px] items-center justify-between gap-3 px-3 lg:px-4">
@@ -94,10 +98,18 @@ function AppBar() {
       <div className="glass hidden rounded-[15px] p-[3px] md:block">
         <ThemeSelector />
       </div>
-      <div className="flex items-center">
+      <div className="flex items-center gap-1.5">
         <button type="button" className={`${navItem} hidden xl:block`} onClick={() => patch({ overlay: "gallery" })}>Gallery</button>
         <button type="button" className={`${navItem} hidden xl:block`} onClick={() => patch({ overlay: "about" })}>About</button>
+        <div className="glass hidden rounded-[14px] p-[3px] sm:flex">
+          <IconButton label="Undo (Ctrl+Z)" onClick={undoSetup} disabled={!canUndo}><Undo2 size={16} strokeWidth={1.7} /></IconButton>
+          <IconButton label="Redo (Ctrl+Shift+Z)" onClick={redoSetup} disabled={!canRedo}><Redo2 size={16} strokeWidth={1.7} /></IconButton>
+          <IconButton label="Randomize setup (R)" onClick={randomizeSetup}><Shuffle size={16} strokeWidth={1.7} /></IconButton>
+        </div>
         <div className="glass flex rounded-[14px] p-[3px]">
+          <IconButton label={audioEnabled ? "Mute audio (M)" : "Enable soundscape (M)"} active={audioEnabled} onClick={toggleAudio}>
+            {audioEnabled ? <Volume2 size={17} strokeWidth={1.7} /> : <VolumeX size={17} strokeWidth={1.7} />}
+          </IconButton>
           <IconButton label="Play demo" onClick={scene.startDemo}><Clapperboard size={17} strokeWidth={1.7} /></IconButton>
           <IconButton label="Save setup" onClick={save} className="max-[400px]:!hidden"><Save size={17} strokeWidth={1.7} /></IconButton>
           <IconButton label="Take screenshot" onClick={() => void scene.screenshot()}><Camera size={17} strokeWidth={1.7} /></IconButton>

@@ -1,10 +1,11 @@
-import { useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useSetup } from "@/store/setupStore";
 import type { AccessoryId } from "@/types/setup";
 import { mats } from "../materials/library";
-import { live, powerOf } from "../scene/live";
+import { canvasTexture } from "../materials/textures";
+import { live, powerOf, rig } from "../scene/live";
 import { DESK, ROOM } from "../scene/layout";
 import { seeded } from "../utils/random";
 import { at, box, capsule, cushion, cyl, lathe, rbox, rod, shared, sphere, torus, tube, type V3 } from "../utils/geometry";
@@ -12,10 +13,14 @@ import { at, box, capsule, cushion, cyl, lathe, rbox, rod, shared, sphere, torus
 const TOP = DESK.top;
 
 /** Eases accessories in and out; hidden ones cost nothing to draw. */
-function Toggle({ id, pivot, children }: { id: AccessoryId; pivot: V3; children: ReactNode }) {
+function Toggle({ id, pivot, deskBound = false, children }: { id: AccessoryId; pivot: V3; deskBound?: boolean; children: ReactNode }) {
+  const outer = useRef<THREE.Group>(null);
   const ref = useRef<THREE.Group>(null);
   const amount = useRef(useSetup.getState().config.accessories[id] ? 1 : 0);
   useFrame((_, dt) => {
+    if (outer.current && deskBound) {
+      outer.current.position.y = pivot[1] + rig.deskLift;
+    }
     const group = ref.current;
     if (!group) return;
     const goal = useSetup.getState().config.accessories[id] ? 1 : 0;
@@ -26,7 +31,7 @@ function Toggle({ id, pivot, children }: { id: AccessoryId; pivot: V3; children:
   });
   const inverse: V3 = [-pivot[0], -pivot[1], -pivot[2]];
   return (
-    <group position={pivot}>
+    <group ref={outer} position={pivot}>
       <group ref={ref}>
         <group position={inverse}>{children}</group>
       </group>
@@ -38,7 +43,7 @@ function Headphones() {
   const m = mats();
   const p: V3 = [0.74, TOP, -0.98];
   return (
-    <Toggle id="headphones" pivot={p}>
+    <Toggle id="headphones" pivot={p} deskBound>
       <group position={p} rotation={[0, -0.5, 0]}>
         <mesh geometry={shared("hp-stand", () => [
           lathe([[0, 0], [0.058, 0], [0.058, 0.006], [0.05, 0.012], [0.012, 0.016], [0.0065, 0.03], [0.0065, 0.2], [0, 0.2]]),
@@ -69,7 +74,7 @@ function Microphone() {
   const elbow: V3 = [-0.06, 0.36, 0.12];
   const tip: V3 = [-0.44, 0.24, 0.36];
   return (
-    <Toggle id="microphone" pivot={p}>
+    <Toggle id="microphone" pivot={p} deskBound>
       <group position={p}>
         <mesh geometry={shared("mic-arm", () => [
           rbox(0.05, 0.03, 0.06, 0.006, [0, 0.008, 0]),
@@ -104,7 +109,7 @@ function Speakers() {
   const m = mats();
   const spots: { x: number; yaw: number }[] = [{ x: -0.98, yaw: 0.28 }, { x: 0.94, yaw: -0.28 }];
   return (
-    <Toggle id="speakers" pivot={[0, TOP, -1.38]}>
+    <Toggle id="speakers" pivot={[0, TOP, -1.38]} deskBound>
       {spots.map(({ x, yaw }) => (
         <group key={x} position={[x, TOP, -1.36]} rotation={[0, yaw, 0]}>
           <mesh geometry={shared("sp-box", () => [rbox(0.15, 0.24, 0.17, 0.012, [0, 0.126, 0], undefined, 3)])} material={m.charcoal} castShadow receiveShadow />
@@ -155,7 +160,7 @@ function Plants() {
   const floor: V3 = [-2.62, 0, -0.32];
   return (
     <>
-      <Toggle id="plant" pivot={desk}>
+      <Toggle id="plant" pivot={desk} deskBound>
         <group position={desk}>
           <mesh geometry={shared("pot-small", () => [lathe([[0, 0], [0.034, 0], [0.044, 0.07], [0.047, 0.074], [0.043, 0.078], [0.039, 0.07], [0, 0.068]])])} material={m.ceramic} castShadow />
           <mesh geometry={shared("leaves-small", () => foliage(3, 22, 0.15, 0.034, 0.8).map((g) => at(g, [0, 0.066, 0])))} material={m.leaf} castShadow />
@@ -196,7 +201,7 @@ function Lamp() {
   const elbow: V3 = [-0.02, 0.36, -0.16];
   const head: V3 = [0.24, 0.45, -0.05];
   return (
-    <Toggle id="lamp" pivot={p}>
+    <Toggle id="lamp" pivot={p} deskBound>
       <group position={p}>
         <mesh geometry={shared("lamp-arm", () => [
           lathe([[0, 0], [0.066, 0], [0.066, 0.01], [0.058, 0.018], [0, 0.02]], undefined, undefined, 40),
@@ -243,42 +248,163 @@ function Decor() {
   const high = books(-1.98, 1.9375, z, 19, 8);
   const pick = (key: "a" | "b" | "c") => [...low[key], ...high[key]];
   return (
-    <Toggle id="decor" pivot={[-1.6, 1.2, -1.5]}>
-      <mesh geometry={shared("books-a", () => pick("a"))} material={m.bookA} castShadow />
-      <mesh geometry={shared("books-b", () => pick("b"))} material={m.bookB} castShadow />
-      <mesh geometry={shared("books-c", () => pick("c"))} material={m.bookC} castShadow />
-      <mesh geometry={shared("decor-ceramic", () => [
-        // Vases on the shelves and console, and a mug on the desk.
-        lathe([[0, 0], [0.04, 0], [0.066, 0.06], [0.06, 0.12], [0.026, 0.17], [0.03, 0.2], [0.026, 0.2], [0.022, 0.172], [0, 0.16]], [-2.02, 1.4375, z]),
-        lathe([[0, 0], [0.05, 0], [0.085, 0.07], [0.05, 0.14], [0.046, 0.14], [0, 0.12]], [-2.82, 0.5, ROOM.back + 0.22]),
-        lathe([[0, 0], [0.036, 0], [0.039, 0.09], [0.036, 0.09], [0.033, 0.008], [0, 0.008]], [-0.6, TOP, -0.8]),
-        torus(0.024, 0.0055, [-0.642, TOP + 0.048, -0.8], undefined, 24),
-      ])} material={m.ceramic} castShadow />
-      <mesh geometry={shared("decor-metal", () => [
-        // Orbit sculpture and a small monolith.
-        torus(0.085, 0.006, [-2.68, 2.05, z], [0.4, 0.5, 0], 48),
-        torus(0.062, 0.005, [-2.68, 2.05, z], [1.2, 0.2, 0.4], 44),
-        sphere(0.026, [-2.68, 2.05, z]),
-        cyl(0.004, 0.004, 0.06, [-2.68, 1.955, z]),
-        cyl(0.05, 0.055, 0.012, [-2.68, 1.943, z]),
-        rbox(0.05, 0.16, 0.05, 0.004, [-2.36, 1.52, z], [0, 0.5, 0]),
-      ])} material={m.gold} castShadow />
-      <mesh geometry={shared("decor-console", () => [
-        // Amplifier and a game controller.
-        rbox(0.42, 0.09, 0.28, 0.008, [-2.3, 0.546, ROOM.back + 0.22]),
-        ...[-1, 1].map((s) => capsule(0.022, 0.05, [-1.86 + s * 0.05, 0.524, ROOM.back + 0.3], [1.2, 0, s * 0.35])),
-        rbox(0.11, 0.03, 0.06, 0.013, [-1.86, 0.526, ROOM.back + 0.28]),
-        rbox(0.016, 0.05, 0.2, 0.003, [0.5, TOP + 0.0, -0.74], [0, 0, 0]),
-      ].slice(0, 4))} material={m.black} castShadow />
-      <mesh geometry={shared("decor-knobs", () => [
-        cyl(0.024, 0.024, 0.02, [-2.18, 0.546, ROOM.back + 0.368], [Math.PI / 2, 0, 0], 28),
-        cyl(0.012, 0.012, 0.016, [-2.28, 0.546, ROOM.back + 0.366], [Math.PI / 2, 0, 0], 20),
-        cyl(0.012, 0.012, 0.016, [-2.33, 0.546, ROOM.back + 0.366], [Math.PI / 2, 0, 0], 20),
-      ])} material={m.metalGrey} castShadow />
-      {/* Notebook and pen on the desk. */}
-      <mesh geometry={shared("decor-notebook", () => [rbox(0.15, 0.012, 0.2, 0.003, [-0.72, TOP + 0.006, -0.98], [0, 0.22, 0])])} material={m.bookA} castShadow receiveShadow />
-      <mesh geometry={shared("decor-pen", () => [rod([-0.76, TOP + 0.017, -0.92], [-0.66, TOP + 0.017, -1.03], 0.004)])} material={m.metalGrey} castShadow />
-      <mesh geometry={shared("decor-cube", () => [rbox(0.052, 0.052, 0.052, 0.008, [-2.42, 0.527, ROOM.back + 0.22], [0, 0.4, 0]), box(0.001, 0.001, 0.001, [-2.42, 0.527, ROOM.back + 0.22])])} material={m.ledA} />
+    <>
+      <Toggle id="decor" pivot={[-1.6, 1.2, -1.5]}>
+        <mesh geometry={shared("books-a", () => pick("a"))} material={m.bookA} castShadow />
+        <mesh geometry={shared("books-b", () => pick("b"))} material={m.bookB} castShadow />
+        <mesh geometry={shared("books-c", () => pick("c"))} material={m.bookC} castShadow />
+        <mesh geometry={shared("decor-ceramic-wall", () => [
+          // Vases on the shelves and console.
+          lathe([[0, 0], [0.04, 0], [0.066, 0.06], [0.06, 0.12], [0.026, 0.17], [0.03, 0.2], [0.026, 0.2], [0.022, 0.172], [0, 0.16]], [-2.02, 1.4375, z]),
+          lathe([[0, 0], [0.05, 0], [0.085, 0.07], [0.05, 0.14], [0.046, 0.14], [0, 0.12]], [-2.82, 0.5, ROOM.back + 0.22]),
+        ])} material={m.ceramic} castShadow />
+        <mesh geometry={shared("decor-metal", () => [
+          // Orbit sculpture and a small monolith.
+          torus(0.085, 0.006, [-2.68, 2.05, z], [0.4, 0.5, 0], 48),
+          torus(0.062, 0.005, [-2.68, 2.05, z], [1.2, 0.2, 0.4], 44),
+          sphere(0.026, [-2.68, 2.05, z]),
+          cyl(0.004, 0.004, 0.06, [-2.68, 1.955, z]),
+          cyl(0.05, 0.055, 0.012, [-2.68, 1.943, z]),
+          rbox(0.05, 0.16, 0.05, 0.004, [-2.36, 1.52, z], [0, 0.5, 0]),
+        ])} material={m.gold} castShadow />
+        <mesh geometry={shared("decor-console", () => [
+          // Amplifier and a game controller.
+          rbox(0.42, 0.09, 0.28, 0.008, [-2.3, 0.546, ROOM.back + 0.22]),
+          ...[-1, 1].map((s) => capsule(0.022, 0.05, [-1.86 + s * 0.05, 0.524, ROOM.back + 0.3], [1.2, 0, s * 0.35])),
+          rbox(0.11, 0.03, 0.06, 0.013, [-1.86, 0.526, ROOM.back + 0.28]),
+        ])} material={m.black} castShadow />
+        <mesh geometry={shared("decor-knobs", () => [
+          cyl(0.024, 0.024, 0.02, [-2.18, 0.546, ROOM.back + 0.368], [Math.PI / 2, 0, 0], 28),
+          cyl(0.012, 0.012, 0.016, [-2.28, 0.546, ROOM.back + 0.366], [Math.PI / 2, 0, 0], 20),
+          cyl(0.012, 0.012, 0.016, [-2.33, 0.546, ROOM.back + 0.366], [Math.PI / 2, 0, 0], 20),
+        ])} material={m.metalGrey} castShadow />
+        <mesh geometry={shared("decor-cube", () => [rbox(0.052, 0.052, 0.052, 0.008, [-2.42, 0.527, ROOM.back + 0.22], [0, 0.4, 0]), box(0.001, 0.001, 0.001, [-2.42, 0.527, ROOM.back + 0.22])])} material={m.ledA} />
+      </Toggle>
+
+      <Toggle id="decor" pivot={[-0.65, TOP, -0.9]} deskBound>
+        {/* Mug, notebook and pen on the desk. */}
+        <mesh geometry={shared("decor-mug", () => [
+          lathe([[0, 0], [0.036, 0], [0.039, 0.09], [0.036, 0.09], [0.033, 0.008], [0, 0.008]], [-0.6, TOP, -0.8]),
+          torus(0.024, 0.0055, [-0.642, TOP + 0.048, -0.8], undefined, 24),
+        ])} material={m.ceramic} castShadow />
+        <mesh geometry={shared("decor-notebook", () => [rbox(0.15, 0.012, 0.2, 0.003, [-0.72, TOP + 0.006, -0.98], [0, 0.22, 0])])} material={m.bookA} castShadow receiveShadow />
+        <mesh geometry={shared("decor-pen", () => [rod([-0.76, TOP + 0.017, -0.92], [-0.66, TOP + 0.017, -1.03], 0.004)])} material={m.metalGrey} castShadow />
+      </Toggle>
+    </>
+  );
+}
+
+function StreamDeck() {
+  const m = mats();
+  const p: V3 = [-0.46, TOP, -0.86];
+  return (
+    <Toggle id="streamDeck" pivot={p} deskBound>
+      <group position={p} rotation={[0, 0.26, 0]}>
+        <mesh
+          geometry={shared("sd-stand", () => [
+            rbox(0.118, 0.014, 0.088, 0.004, [0, 0.007, 0]),
+            rbox(0.122, 0.082, 0.02, 0.006, [0, 0.046, -0.004], [-0.42, 0, 0]),
+          ])}
+          material={m.metalBlack}
+          castShadow
+          receiveShadow
+        />
+        <mesh
+          geometry={shared("sd-keys", () => {
+            const parts: THREE.BufferGeometry[] = [];
+            for (let row = 0; row < 3; row++) {
+              for (let col = 0; col < 5; col++) {
+                const kx = (col - 2) * 0.02;
+                const ky = (1 - row) * 0.02;
+                parts.push(rbox(0.015, 0.015, 0.006, 0.002, [kx, 0.047 + ky * 0.91, 0.006 - ky * 0.41], [-0.42, 0, 0]));
+              }
+            }
+            return parts;
+          })}
+          material={m.keyGlow}
+        />
+      </group>
+    </Toggle>
+  );
+}
+
+function DeskClock() {
+  const m = mats();
+  const p: V3 = [0, TOP, -1.16];
+  const lastDraw = useRef(-1);
+
+  const texture = useMemo(
+    () =>
+      canvasTexture(256, 72, (ctx, w, h) => {
+        ctx.fillStyle = "#08090c";
+        ctx.fillRect(0, 0, w, h);
+      }),
+    [],
+  );
+
+  const faceMat = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        map: texture,
+        toneMapped: false,
+      }),
+    [texture],
+  );
+  const textureRef = useRef(texture);
+
+  useEffect(
+    () => () => {
+      faceMat.dispose();
+      texture.dispose();
+    },
+    [faceMat, texture],
+  );
+
+  useFrame(({ clock }) => {
+    const tick = Math.floor(clock.elapsedTime * 2);
+    if (tick === lastDraw.current) return;
+    lastDraw.current = tick;
+    const tex = textureRef.current;
+    const canvas = tex.image as HTMLCanvasElement;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const power = powerOf("desk");
+    ctx.fillStyle = "#06070a";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    if (power > 0.15) {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      const colon = now.getSeconds() % 2 === 0 ? ":" : " ";
+      ctx.globalAlpha = Math.min(1, power);
+      ctx.fillStyle = `#${live.zones.desk.getHexString()}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "600 40px ui-monospace, Menlo, Consolas, monospace";
+      ctx.fillText(`${hh}${colon}${mm}`, canvas.width / 2, canvas.height / 2 + 2);
+      ctx.globalAlpha = 1;
+    }
+    tex.needsUpdate = true;
+  });
+
+  return (
+    <Toggle id="clock" pivot={p} deskBound>
+      <group position={p}>
+        <mesh
+          geometry={shared("clock-body", () => [
+            rbox(0.21, 0.05, 0.042, 0.008, [0, 0.026, 0], [-0.14, 0, 0]),
+            rbox(0.18, 0.006, 0.036, 0.002, [0, 0.003, 0.002]),
+          ])}
+          material={m.metalBlack}
+          castShadow
+          receiveShadow
+        />
+        <mesh position={[0, 0.027, 0.0215]} rotation={[-0.14, 0, 0]} material={faceMat}>
+          <planeGeometry args={[0.175, 0.036]} />
+        </mesh>
+      </group>
     </Toggle>
   );
 }
@@ -289,6 +415,8 @@ export function Accessories() {
       <Headphones />
       <Microphone />
       <Speakers />
+      <StreamDeck />
+      <DeskClock />
       <Plants />
       <Lamp />
       <Decor />

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { THEMES } from "@/data/themes";
@@ -133,11 +133,17 @@ function Display({ placement, wide }: { placement: Placement; wide: boolean }) {
 
 export function Monitors() {
   const monitor = useSetup((state) => state.config.monitor);
+  const group = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (group.current) group.current.position.y = rig.deskLift;
+  });
   return (
-    <Pop id={monitor}>
-      {ARRANGE[monitor].map((placement) => (
-        <Display key={`${monitor}-${placement.slot}`} placement={placement} wide={monitor === "ultrawide"} />
-      ))}
-    </Pop>
+    <group ref={group}>
+      <Pop id={monitor}>
+        {ARRANGE[monitor].map((placement) => (
+          <Display key={`${monitor}-${placement.slot}`} placement={placement} wide={monitor === "ultrawide"} />
+        ))}
+      </Pop>
+    </group>
   );
 }

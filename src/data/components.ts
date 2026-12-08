@@ -74,6 +74,18 @@ export const COMPONENT_INFO: Record<ComponentId, ComponentInfo> = {
     detail: "Books, objects and a mug, spread across the shelves and desk.",
     category: "accessories",
   },
+  streamDeck: {
+    name: "Macro pad",
+    line: "Shortcuts at your fingertips.",
+    detail: "A 15-key tactile studio controller angled right beside the keyboard.",
+    category: "accessories",
+  },
+  clock: {
+    name: "Desk clock",
+    line: "Time without looking away.",
+    detail: "A low-profile aluminum LED bar tucked neatly under the monitor shelf.",
+    category: "accessories",
+  },
 };
 
 export interface PcPartInfo {
